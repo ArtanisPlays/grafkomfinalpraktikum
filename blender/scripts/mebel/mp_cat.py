@@ -195,6 +195,12 @@ def _ear_mesh(name, offset):
                         bm.faces.new(q)
                     except ValueError:
                         pass
+        # tutup pangkal telinga (tertanam di kepala) agar cangkang tertutup
+        base_loop = [vert(0, 0, j) for j in range(cols + 1)] + [vert(1, 0, j) for j in range(cols - 1, 0, -1)]
+        try:
+            bm.faces.new(base_loop)
+        except ValueError:
+            pass
         vmap.clear()
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     # pastikan muka depan (cekung) menghadap +Z Three (= -Y Blender)

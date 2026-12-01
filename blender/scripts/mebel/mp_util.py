@@ -99,7 +99,9 @@ class MeshBuilder:
         self.bm = bmesh.new()
         self.uv = self.bm.loops.layers.uv.new("UVMap")
         self.prim = self.bm.faces.layers.int.new("mp_prim")  # id primitif (untuk normal)
+        self.weld = self.bm.faces.layers.int.new("mp_weld")  # grup weld (per primitif/panel)
         self.prim_count = 0
+        self.weld_group = None
         self.mat_names = []
         self.rng = random.Random(seed)
         self.tile = TILE
@@ -152,6 +154,7 @@ class MeshBuilder:
             nf.material_index = idx
             nf.smooth = f.smooth
             nf[self.prim] = self.prim_count
+            nf[self.weld] = self.weld_group if self.weld_group is not None else self.prim_count
             for nl, ol in zip(nf.loops, loops):
                 nl[self.uv].uv = ol[tmp_uv].uv if tmp_uv else (0.0, 0.0)
         tmp.free()
@@ -223,6 +226,7 @@ class MeshBuilder:
         sumbunya berada di (0, *, -bend_r) relatif pusat pelat (dinding lengkung).
         """
         mat_back = mat_back or mat_side
+        self.weld_group = -(self.prim_count + 1)   # semua lembar panel satu grup weld
         m = t_mat(pos, rot)
         if parent is not None:
             m = parent @ m
@@ -277,6 +281,7 @@ class MeshBuilder:
             q = [[Vector((xx, -h / 2, -hz)), Vector((xx, -h / 2, hz)),
                   Vector((xx, h / 2, hz)), Vector((xx, h / 2, -hz))]]
             surface(q, mat_side, Vector((sgn, 0, 0)), False)
+        self.weld_group = None
 
     def lathe(self, profile, mat, seg=24, pos=(0, 0, 0), rot=(0, 0, 0), parent=None,
               smooth=True, twist=0.0, radial=None, v_scale=None, scale=(1, 1, 1)):
@@ -370,6 +375,14 @@ class MeshBuilder:
     def to_mesh(self, materials):
         me = bpy.data.meshes.new(self.name)
         bm = self.bm
+        # merge by distance (1 mikron) per grup weld: menutup seam lathe dan sambungan
+        # lembar panel, tanpa mengelas balok berbeda yang kebetulan bersentuhan.
+        groups = {}
+        for f in bm.faces:
+            groups.setdefault(f[self.weld], set()).update(f.verts)
+        for vs in groups.values():
+            bmesh.ops.remove_doubles(bm, verts=[v for v in vs if v.is_valid], dist=1e-6)
+        bm.faces.layers.int.remove(self.weld)
         bm.normal_update()
         # normal per loop (harden normals)
         # Kunci = (primitif, posisi): verteks kembar di seam UV satu primitif

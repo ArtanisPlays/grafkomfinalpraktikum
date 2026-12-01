@@ -370,10 +370,11 @@ def build_plant_medium(mats):
     # pot bersegi 8, terpilin 22,5 derajat dari bawah ke atas (rim tebal 1,4 cm)
     h = 0.28
     b.lathe([(0.0, 0.0), (0.105, 0.0), (0.11, 0.008), (0.15, h - 0.004), (0.151, h),
-             (0.137, h), (0.133, h - 0.035)], "MP_mat_pot_putih", seg=8, smooth=False,
+             (0.137, h), (0.133, h - 0.035), (0.0, h - 0.037)], "MP_mat_pot_putih", seg=8, smooth=False,
             twist=(math.pi / 8) / h)
     soil_y = h - 0.035
-    b.lathe([(0.134, soil_y), (0.06, soil_y + 0.006), (0.0, soil_y + 0.008)], "MP_mat_tanah", seg=16)
+    b.lathe([(0.0, soil_y - 0.004), (0.13, soil_y - 0.004), (0.134, soil_y), (0.06, soil_y + 0.006),
+             (0.0, soil_y + 0.008)], "MP_mat_tanah", seg=16)
     for _ in range(8):
         a, r = b.rng.random() * 6.283, 0.05 + b.rng.random() * 0.07
         b.sphere(0.007 + b.rng.random() * 0.005, "MP_mat_kerikil", seg=6, rings=4,
@@ -420,9 +421,10 @@ def build_plant_tall(mats):
     h = 0.34
     ribs = lambda a: 1.0 + 0.022 * math.cos(16 * a)  # noqa: E731
     b.lathe([(0.0, 0.0), (0.135, 0.0), (0.14, 0.01), (0.18, h - 0.02), (0.186, h),
-             (0.168, h), (0.163, h - 0.03)], "MP_mat_pot_abu", seg=48, radial=ribs)
+             (0.168, h), (0.163, h - 0.03), (0.0, h - 0.032)], "MP_mat_pot_abu", seg=48, radial=ribs)
     soil_y = h - 0.03
-    b.lathe([(0.164, soil_y), (0.08, soil_y + 0.008), (0.0, soil_y + 0.01)], "MP_mat_tanah", seg=20)
+    b.lathe([(0.0, soil_y - 0.004), (0.16, soil_y - 0.004), (0.164, soil_y), (0.08, soil_y + 0.008),
+             (0.0, soil_y + 0.01)], "MP_mat_tanah", seg=20)
     for _ in range(10):
         a, r = b.rng.random() * 6.283, 0.05 + b.rng.random() * 0.09
         b.sphere(0.008 + b.rng.random() * 0.006, "MP_mat_kerikil", seg=6, rings=4,
@@ -486,16 +488,16 @@ def build_laptop_set(mats):
                                                     math.cos(0.35) * 0.071),
            rot=(math.pi / 2, 0.35, 0), parent=NB)
     # tumbler (kode: r 0,036/0,032, tinggi 0,16 di (0,42, -, -0,12))
-    b.lathe([(0.0, 0.0), (0.029, 0.0), (0.032, 0.004), (0.036, 0.134), (0.0355, 0.138)],
+    b.lathe([(0.0, 0.0), (0.029, 0.0), (0.032, 0.004), (0.036, 0.134), (0.0355, 0.138), (0.0, 0.138)],
             "MP_mat_tumbler", seg=24, pos=(0.42, 0, -0.12))
-    b.lathe([(0.0355, 0.138), (0.037, 0.14), (0.037, 0.157), (0.034, 0.16), (0.0, 0.161)],
+    b.lathe([(0.0, 0.1382), (0.0355, 0.1382), (0.037, 0.14), (0.037, 0.157), (0.034, 0.16), (0.0, 0.161)],
             "MP_mat_hitam", seg=24, pos=(0.42, 0, -0.12))
     return b.to_mesh(mats)
 
 
 BOTTLE = [(0.0, 0.003), (0.024, 0.0), (0.03, 0.004), (0.032, 0.018), (0.0313, 0.045),
           (0.0318, 0.055), (0.032, 0.13), (0.0295, 0.152), (0.022, 0.17), (0.0155, 0.182),
-          (0.0135, 0.19), (0.0148, 0.192), (0.0135, 0.195), (0.013, 0.2)]
+          (0.0135, 0.19), (0.0148, 0.192), (0.0135, 0.195), (0.013, 0.2), (0.0, 0.2)]
 
 
 def build_bottle_set(mats):
@@ -503,8 +505,9 @@ def build_bottle_set(mats):
     for i, (bx, bz) in enumerate(((-0.22, 0.05), (0.14, -0.08))):
         P = t_mat((bx, 0, bz), (0, b.rng.random() * 6.28, 0))
         b.lathe(BOTTLE, "MP_mat_botol_glass", seg=20, parent=P)
-        b.lathe([(0.0322, 0.06), (0.0322, 0.122)], "MP_mat_botol_label", seg=24, parent=P)
-        b.lathe([(0.0136, 0.198), (0.0146, 0.2), (0.0146, 0.221), (0.012, 0.2235), (0.0, 0.224)],
+        b.lathe([(0.0322, 0.06), (0.0322, 0.122), (0.0319, 0.122), (0.0319, 0.06), (0.0322, 0.06)],
+                "MP_mat_botol_label", seg=24, parent=P, v_scale=0.062)
+        b.lathe([(0.0, 0.198), (0.0136, 0.198), (0.0146, 0.2), (0.0146, 0.221), (0.012, 0.2235), (0.0, 0.224)],
                 "MP_mat_tutup_biru", seg=32, parent=P, radial=lambda a: 1 + 0.04 * max(0, math.cos(40 * a)))
     return b.to_mesh(mats)
 
