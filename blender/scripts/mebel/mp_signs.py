@@ -375,3 +375,79 @@ def tex_perhatian_atas():
 def tex_perhatian_bawah():
     return _photo_or("MP_tex_perhatian_bawah", lambda: T.to_image(
         "MP_tex_perhatian_bawah", weather(_perhatian("lower"), 37, grime=0.14)))
+
+
+# ---------------------------------------------------------------------------
+# Aksesori meja
+# ---------------------------------------------------------------------------
+def tex_laptop_layar():
+    """Layar laptop belajar: desktop biru (warna kode asli #3b82f6) dengan
+    jendela dokumen dan editor kode."""
+    def make():
+        w, h = 512, 320
+        c = Canvas(w, h)
+        c.hgradient(0, 0, w, h, "#2563eb", "#60a5fa")
+        c.rect(0, h - 22, w, 22, "#0f172a")                    # taskbar
+        for i in range(6):
+            c.rect(14 + i * 26, h - 17, 16, 12, ["#38bdf8", "#facc15", "#22c55e",
+                                                 "#f97316", "#e2e8f0", "#a78bfa"][i])
+        c.text("10.42", w - 46, h - 7, 11, "#e2e8f0", bold=False)
+        # jendela dokumen (catatan kuliah)
+        c.rect(24, 20, 270, 262, "#f8fafc")
+        c.rect(24, 20, 270, 20, "#1d4ed8")
+        c.text("Catatan Grafkom - Transformasi 3D", 32, 34, 10, "#ffffff", max_width=250)
+        c.text("Matriks Rotasi", 36, 62, 13, "#0f172a")
+        for i in range(10):
+            c.rect(36, 74 + i * 18, 236 - (i * 37) % 90, 5, "#94a3b8")
+        c.rect(36, 254, 110, 18, "#dbeafe")
+        # jendela editor kode
+        c.rect(306, 52, 186, 200, "#1e293b")
+        c.rect(306, 52, 186, 18, "#334155")
+        c.text("main.js", 314, 65, 10, "#e2e8f0", bold=False)
+        cols = ["#c084fc", "#38bdf8", "#fbbf24", "#4ade80", "#f472b6"]
+        for i in range(10):
+            x = 316 + (i % 3) * 8
+            c.rect(x, 80 + i * 16, 40 + (i * 53) % 110, 5, cols[i % 5])
+        arr = c.render()
+        return T.to_image("MP_tex_laptop_layar", arr)
+    return _photo_or("MP_tex_laptop_layar", make)
+
+
+def tex_laptop_keyboard():
+    """Dek laptop: tuts hitam di atas aluminium abu, touchpad."""
+    def make():
+        w, h = 512, 352  # rasio 0.32 x 0.22 m
+        c = Canvas(w, h)
+        c.rect(0, 0, w, h, "#a8afb7")
+        kx, ky, kw, kh, gap = 34, 30, 28, 24, 4
+        rows = [15, 14, 13, 12]
+        for r, n in enumerate(rows):
+            off = r * 8
+            for i in range(n):
+                c.rect(kx + off + i * (kw + gap), ky + r * (kh + gap), kw, kh, "#1f2329")
+        c.rect(kx + 90, ky + 4 * (kh + gap), 260, kh, "#1f2329")      # spasi
+        c.rect(kx, ky + 4 * (kh + gap), 80, kh, "#1f2329")
+        c.rect(kx + 360, ky + 4 * (kh + gap), 80, kh, "#1f2329")
+        c.rect(166, 196, 180, 120, "#9aa1a9")                          # touchpad
+        c.stroke_rect(166, 196, 180, 120, 2, "#8a9199")
+        arr = c.render()
+        return T.to_image("MP_tex_laptop_keyboard", weather(arr, 41, fade=0.0, grime=0.12, scratch=0.05, edge=0.06))
+    return _photo_or("MP_tex_laptop_keyboard", make)
+
+
+def tex_label_botol():
+    """Label botol air mineral generik (tanpa merek asli)."""
+    def make():
+        w, h = 512, 128
+        c = Canvas(w, h)
+        c.hgradient(0, 0, w, h, "#1d4ed8", "#38bdf8")
+        c.rect(0, 84, w, 44, "#ffffff")
+        c.rect(0, 80, w, 4, "#93c5fd")
+        for k in range(2):
+            x0 = k * 256
+            c.text("AIR MINERAL", x0 + 128, 44, 30, "#ffffff", "center", baseline="middle",
+                   max_width=230)
+            c.text("600 ml", x0 + 128, 106, 18, "#1d4ed8", "center", baseline="middle")
+        arr = c.render()
+        return T.to_image("MP_tex_label_botol", weather(arr, 42, fade=0.02, grime=0.05, scratch=0.04, edge=0.0))
+    return _photo_or("MP_tex_label_botol", make)

@@ -255,3 +255,62 @@ def plywood_light(seed=501, h=512, w=1024):
                      136 / 255 * k * (0.86 + dirty * 0.2),
                      88 / 255 * k * (0.84 + dirty * 0.2)])
     return to_image("MP_tex_kayu_lapis_col", col), None
+
+
+# ---------------------------------------------------------------------------
+# Tekstur tanaman (u = lebar daun, v = panjang daun; v = 0 pangkal)
+# ---------------------------------------------------------------------------
+def snake_leaf(seed=1301, h=1024, w=256):
+    """Lidah mertua (Sansevieria laurentii): hijau tua, pita melintang
+    keperakan bergelombang, tepi kuning, pangkal pucat."""
+    rng = np.random.default_rng(seed)
+    v = 1 - (np.arange(h) / h)[:, None]          # baris 0 gambar = ujung daun
+    u = (np.arange(w) / w)[None, :]
+    # pita melintang zig-zag halus (bukan pola marmer)
+    warp = fbm(h, w, 32, 6, rng, 3) * 0.5
+    zig = np.abs(((u * 7 + fbm(h, w, 8, 2, rng, 2)) % 1.0) - 0.5) * 0.12
+    bands = 0.5 + 0.5 * np.sin(2 * np.pi * (v * 42 + warp + zig))
+    bands = np.clip((bands - 0.6) * 4.0, 0, 1) * (0.5 + 0.5 * fbm(h, w, 24, 4, rng, 2))
+    dark, light = hexrgb(0x1E4523), hexrgb(0x7C9A6A)
+    col = dark + (light - dark) * bands[..., None] * 0.5
+    col *= (0.9 + 0.2 * fbm(h, w, 64, 8, rng, 3))[..., None]
+    edge = np.clip((np.abs(u - 0.5) - 0.39) * 30, 0, 1)
+    edge = np.broadcast_to(edge, (h, w))
+    col = col * (1 - edge[..., None]) + hexrgb(0xC6BB45) * edge[..., None]
+    base = np.clip((0.08 - v) * 20, 0, 1)
+    col = col * (1 - base[..., None] * 0.6) + hexrgb(0xB9B48A) * base[..., None] * 0.6
+    tip = np.clip((v - 0.97) * 40, 0, 1)            # ujung sedikit kering
+    col = col * (1 - tip[..., None] * 0.7) + hexrgb(0x8A7A52) * tip[..., None] * 0.7
+    spots = blobs(h, w, rng, 5, 3, 8) * 0.35        # bekas luka kecil
+    col = col * (1 - spots[..., None]) + hexrgb(0xA29A6E) * spots[..., None]
+    height = bands * 0.3 - np.broadcast_to(np.abs(u - 0.5), (h, w)) * 0.4
+    nrm = normal_from_height(height, 1.5)
+    return to_image("MP_tex_lidah_mertua_col", col), to_image("MP_tex_lidah_mertua_nrm", nrm, True, 92)
+
+
+def dracaena_leaf(seed=1401, h=512, w=512):
+    """Dua varian daun Dracaena berdampingan (u 0..0.5 gelap, 0.5..1 bertepi
+    kuning). Tulang daun pucat, urat sejajar, ujung kecokelatan."""
+    rng = np.random.default_rng(seed)
+    v = 1 - (np.arange(h) / h)[:, None]
+    out = np.zeros((h, w, 3))
+    half = w // 2
+    for k in range(2):
+        uu = (np.arange(half) / half)[None, :]
+        dark = hexrgb(0x24501F) if k == 0 else hexrgb(0x3E7A2C)
+        light = hexrgb(0x4F8A35) if k == 0 else hexrgb(0x6FA040)
+        g = np.clip(1 - np.abs(uu - 0.5) * 2, 0, 1)
+        col = dark + (light - dark) * (g ** 0.7)[..., None] * np.ones((h, 1, 1))
+        veins = 0.5 + 0.5 * np.sin(uu * np.pi * 2 * 14)
+        col *= (0.94 + 0.06 * veins)[..., None]
+        mid = np.clip(1 - np.abs(uu - 0.5) * 40, 0, 1)
+        col = col * (1 - mid[..., None] * 0.5) + hexrgb(0xA9C27A) * mid[..., None] * 0.5
+        if k == 1:
+            edge = np.clip((np.abs(uu - 0.5) - 0.38) * 25, 0, 1)
+            col = col * (1 - edge[..., None]) + hexrgb(0xD2C14E) * edge[..., None]
+        col = col * (0.92 + 0.16 * fbm(h, half, 8, 4, rng, 3))[..., None]
+        tip = np.clip((v - 0.93) * 18, 0, 1) * (0.6 + 0.4 * fbm(h, half, 8, 8, rng, 2))
+        col = col * (1 - tip[..., None] * 0.8) + hexrgb(0x8C6B3E) * tip[..., None] * 0.8
+        out[:, k * half:(k + 1) * half] = col
+    height = np.zeros((h, w))
+    return to_image("MP_tex_dracaena_col", out), None

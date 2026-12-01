@@ -98,6 +98,8 @@ class MeshBuilder:
         self.name = name
         self.bm = bmesh.new()
         self.uv = self.bm.loops.layers.uv.new("UVMap")
+        self.prim = self.bm.faces.layers.int.new("mp_prim")  # id primitif (untuk normal)
+        self.prim_count = 0
         self.mat_names = []
         self.rng = random.Random(seed)
         self.tile = TILE
@@ -135,6 +137,7 @@ class MeshBuilder:
         full = M4 @ matrix
         flip = full.to_3x3().determinant() < 0
         tmp_uv = tmp.loops.layers.uv.active
+        self.prim_count += 1
         vmap = {}
         for v in tmp.verts:
             vmap[v] = self.bm.verts.new(full @ v.co)
@@ -148,6 +151,7 @@ class MeshBuilder:
                 continue
             nf.material_index = idx
             nf.smooth = f.smooth
+            nf[self.prim] = self.prim_count
             for nl, ol in zip(nf.loops, loops):
                 nl[self.uv].uv = ol[tmp_uv].uv if tmp_uv else (0.0, 0.0)
         tmp.free()
@@ -274,6 +278,84 @@ class MeshBuilder:
                   Vector((xx, h / 2, hz)), Vector((xx, h / 2, -hz))]]
             surface(q, mat_side, Vector((sgn, 0, 0)), False)
 
+    def lathe(self, profile, mat, seg=24, pos=(0, 0, 0), rot=(0, 0, 0), parent=None,
+              smooth=True, twist=0.0, radial=None, v_scale=None, scale=(1, 1, 1)):
+        """Permukaan putar (sumbu Y Three) dari profil [(r, y), ...].
+
+        Urutan profil menentukan arah normal: naik di sisi luar -> normal keluar.
+        twist : putaran (rad) per meter tinggi (pot bersegi terpilin)
+        radial: fungsi f(sudut) pengali jari-jari (mis. rusuk pot)
+        UV    : u = sudut / 2pi, v = panjang profil kumulatif (atau / v_scale).
+        """
+        tmp = bmesh.new()
+        uvl = tmp.loops.layers.uv.new("UVMap")
+        lens = [0.0]
+        for (r0, y0), (r1, y1) in zip(profile, profile[1:]):
+            lens.append(lens[-1] + math.hypot(r1 - r0, y1 - y0))
+        total = v_scale or (lens[-1] or 1.0)
+        rings = []
+        for (r, y) in profile:
+            if r < 1e-9:
+                rings.append([tmp.verts.new((0.0, y, 0.0))] * (seg + 1))
+                continue
+            ring = []
+            for j in range(seg + 1):
+                a = 2 * math.pi * j / seg + twist * y
+                rr = r * (radial(a) if radial else 1.0)
+                ring.append(tmp.verts.new((rr * math.cos(a), y, rr * math.sin(a))))
+            rings.append(ring)
+        for i in range(len(profile) - 1):
+            for j in range(seg):
+                q = [rings[i][j], rings[i + 1][j], rings[i + 1][j + 1], rings[i][j + 1]]
+                # u menurun searah sudut supaya tekstur tidak tercermin dari luar
+                u0, u1 = 1 - j / seg, 1 - (j + 1) / seg
+                uvq = [(u0, lens[i] / total), (u0, lens[i + 1] / total),
+                       (u1, lens[i + 1] / total), (u1, lens[i] / total)]
+                keep = [k for k in range(4) if q[k] not in q[:k]]
+                if len(keep) < 3:
+                    continue
+                f = tmp.faces.new([q[k] for k in keep])
+                f.smooth = smooth
+                for l, k in zip(f.loops, keep):
+                    l[uvl].uv = uvq[k]
+        tmp.normal_update()
+        m = t_mat(pos, rot, scale)
+        if parent is not None:
+            m = parent @ m
+        self._absorb(tmp, m, mat)
+
+    def grid_surface(self, grid, uvs, mat, parent=None, smooth=True, expect=None):
+        """Permukaan dari grid titik (baris x kolom, ruang Three). Baris yang semua
+        titiknya sama (ujung daun) dijadikan satu verteks."""
+        tmp = bmesh.new()
+        uvl = tmp.loops.layers.uv.new("UVMap")
+        vg = []
+        for row in grid:
+            if all((p - row[0]).length < 1e-9 for p in row):
+                v = tmp.verts.new(row[0])
+                vg.append([v] * len(row))
+            else:
+                vg.append([tmp.verts.new(p) for p in row])
+        for i in range(len(grid) - 1):
+            for j in range(len(grid[0]) - 1):
+                q = [vg[i][j], vg[i + 1][j], vg[i + 1][j + 1], vg[i][j + 1]]
+                uq = [uvs[i][j], uvs[i + 1][j], uvs[i + 1][j + 1], uvs[i][j + 1]]
+                keep = [k for k in range(4) if q[k] not in q[:k]]
+                if len(keep) < 3:
+                    continue
+                f = tmp.faces.new([q[k] for k in keep])
+                f.smooth = smooth
+                for l, k in zip(f.loops, keep):
+                    l[uvl].uv = uq[k]
+        tmp.normal_update()
+        if expect is not None:
+            avg = sum((f.normal for f in tmp.faces), Vector())
+            if avg.dot(expect) < 0:
+                for f in tmp.faces:
+                    f.normal_flip()
+                tmp.normal_update()
+        self._absorb(tmp, parent if parent is not None else Matrix.Identity(4), mat)
+
     def plane(self, w, h, mat, pos=(0, 0, 0), rot=(0, 0, 0), parent=None):
         """PlaneGeometry Three: di bidang XY, menghadap +Z."""
         tmp = bmesh.new()
@@ -290,19 +372,28 @@ class MeshBuilder:
         bm = self.bm
         bm.normal_update()
         # normal per loop (harden normals)
+        # Kunci = (primitif, posisi): verteks kembar di seam UV satu primitif
+        # ikut dirata-rata, tetapi primitif berbeda yang bersentuhan tidak.
+        def key(f, v):
+            c = v.co
+            return (f[self.prim], round(c.x, 6), round(c.y, 6), round(c.z, 6))
+
         vsum = {}
         for f in bm.faces:
             if f.smooth:
                 wgt = f.normal * max(f.calc_area(), 1e-9)
                 for v in f.verts:
-                    vsum[v] = vsum.get(v, Vector()) + wgt
+                    k = key(f, v)
+                    vsum[k] = vsum.get(k, Vector()) + wgt
         loop_normals = []
         for f in bm.faces:
             for l in f.loops:
-                if f.smooth and l.vert in vsum and vsum[l.vert].length > 1e-12:
-                    loop_normals.append(vsum[l.vert].normalized())
+                k = key(f, l.vert)
+                if f.smooth and k in vsum and vsum[k].length > 1e-12:
+                    loop_normals.append(vsum[k].normalized())
                 else:
                     loop_normals.append(f.normal.copy())
+        bm.faces.layers.int.remove(self.prim)
         bm.to_mesh(me)
         bm.free()
         me.shade_smooth()

@@ -323,43 +323,139 @@ def build_display_cabinet(c, mats):
 
 # ---------------------------------------------------------------------------
 # 7. Tanaman pot (props.js buildPottedPlant)
+#    medium: pot putih bersegi 8 terpilin + lidah mertua (11 daun, tinggi dan
+#            jari-jari mengikuti rumus kode asli)
+#    tall  : pot abu berusuk + Dracaena 4 batang (tinggi dan kemiringan dari kode)
 # ---------------------------------------------------------------------------
+def _sm(a, b, x):
+    t = min(max((x - a) / (b - a), 0.0), 1.0)
+    return t * t * (3 - 2 * t)
+
+
+def _rot_about(v, axis, ang):
+    """Rodrigues: putar vektor v di sekitar sumbu (unit) sebesar ang."""
+    axis = axis.normalized()
+    return (v * math.cos(ang) + axis.cross(v) * math.sin(ang)
+            + axis * axis.dot(v) * (1 - math.cos(ang)))
+
+
+def _snake_blade(b, x, y0, z, height, width, yaw, lean0, curl, twist, cup, rows=10):
+    """Satu daun lidah mertua: pita tegak melengkung keluar, cekung, ujung runcing."""
+    up = Vector((0, 1, 0))
+    f = Vector((math.cos(yaw), 0, math.sin(yaw)))
+    side0 = Vector((-math.sin(yaw), 0, math.cos(yaw)))
+    cols = (0.0, 0.25, 0.5, 0.75, 1.0)
+    c = Vector((x, y0, z))
+    ds = height / rows
+    grid, uvs = [], []
+    for i in range(rows + 1):
+        t = i / rows
+        a = lean0 + curl * t * t
+        d = (f * math.sin(a) + up * math.cos(a)).normalized()
+        side = _rot_about(side0, d, twist * t)
+        n = side.cross(d).normalized()
+        w = width * (0.55 + 0.45 * _sm(0.0, 0.35, t)) * (1 - _sm(0.62, 1.0, t)) ** 0.8
+        row = []
+        for u in cols:
+            k = (u - 0.5) * 2
+            row.append(c + side * (u - 0.5) * w + n * cup * w * k * k)
+        grid.append(row)
+        uvs.append([(u, t) for u in cols])
+        c = c + d * ds
+    b.grid_surface(grid, uvs, "MP_mat_lidah_mertua", expect=f)
+
+
 def build_plant_medium(mats):
-    b = MeshBuilder("MP_mesh_tanaman_medium")
-    b.cylinder(0.15, 0.11, 0.28, "MP_mat_pot_putih", seg=8, pos=(0, 0.14, 0), smooth=False)
+    b = MeshBuilder("MP_mesh_tanaman_medium", seed=701)
+    # pot bersegi 8, terpilin 22,5 derajat dari bawah ke atas (rim tebal 1,4 cm)
+    h = 0.28
+    b.lathe([(0.0, 0.0), (0.105, 0.0), (0.11, 0.008), (0.15, h - 0.004), (0.151, h),
+             (0.137, h), (0.133, h - 0.035)], "MP_mat_pot_putih", seg=8, smooth=False,
+            twist=(math.pi / 8) / h)
+    soil_y = h - 0.035
+    b.lathe([(0.134, soil_y), (0.06, soil_y + 0.006), (0.0, soil_y + 0.008)], "MP_mat_tanah", seg=16)
+    for _ in range(8):
+        a, r = b.rng.random() * 6.283, 0.05 + b.rng.random() * 0.07
+        b.sphere(0.007 + b.rng.random() * 0.005, "MP_mat_kerikil", seg=6, rings=4,
+                 pos=(math.cos(a) * r, soil_y + 0.006, math.sin(a) * r), scale=(1, 0.6, 1.2),
+                 rot=(0, b.rng.random() * 3, 0))
     n = 11
     for i in range(n):
         ang = (i / n) * math.pi * 2 + (i % 2) * 0.25
         r = 0.03 + (i % 3) * 0.025
-        h = 0.42 + (i % 4) * 0.12
-        mat = "MP_mat_lidah_mertua_tepi" if i % 3 == 0 else "MP_mat_lidah_mertua"
-        b.cone(0.032, h, mat, seg=4,
-               pos=(math.cos(ang) * r, 0.24 + h / 2, math.sin(ang) * r),
-               rot=((0.12 if i % 2 else -0.1), ang, (i % 3 - 1) * 0.14),
-               scale=(1.1, 1, 0.18), smooth=False)
+        hh = 0.42 + (i % 4) * 0.12
+        _snake_blade(b, math.cos(ang) * r, soil_y, math.sin(ang) * r, hh,
+                     width=0.058 + b.rng.random() * 0.018, yaw=ang + b.jitter(0.3),
+                     lean0=0.04 + r * 2.2 + b.jitter(0.04), curl=0.12 + b.rng.random() * 0.25,
+                     twist=b.jitter(0.7), cup=0.18 + b.rng.random() * 0.1)
     return b.to_mesh(mats)
 
 
+def _dracaena_leaf(b, parent, p0, yaw, el0, length, width, droop, variant, rows=6):
+    up = Vector((0, 1, 0))
+    f = Vector((math.cos(yaw), 0, math.sin(yaw)))
+    side = Vector((-math.sin(yaw), 0, math.cos(yaw)))
+    cols = (0.0, 0.5, 1.0)
+    c = Vector(p0)
+    ds = length / rows
+    grid, uvs = [], []
+    for i in range(rows + 1):
+        t = i / rows
+        el = el0 - droop * t ** 1.5
+        d = (f * math.cos(el) + up * math.sin(el)).normalized()
+        n = d.cross(side).normalized() if d.cross(side).y >= 0 else side.cross(d).normalized()
+        w = width * max(0.0, math.sin(math.pi * (0.12 + 0.88 * t))) ** 0.7
+        row = []
+        for u in cols:
+            k = 1 - abs(u - 0.5) * 2              # tulang daun terlipat (V)
+            row.append(c + side * (u - 0.5) * w + n * 0.18 * w * k)
+        grid.append(row)
+        uvs.append([(u * 0.5 + 0.5 * variant, t) for u in cols])
+        c = c + d * ds
+    b.grid_surface(grid, uvs, "MP_mat_daun_dracaena", parent=parent, expect=Vector((0, 1, 0)))
+
+
 def build_plant_tall(mats):
-    b = MeshBuilder("MP_mesh_tanaman_tall")
-    b.cylinder(0.18, 0.14, 0.34, "MP_mat_pot_abu", seg=16, pos=(0, 0.17, 0))
-    b.cylinder(0.165, 0.165, 0.03, "MP_mat_tanah", seg=14, pos=(0, 0.33, 0))
-    stems = [
-        (0, 0, 1.55, 0.05, -0.04),
-        (-0.05, 0.04, 1.25, -0.1, 0.08),
-        (0.06, -0.03, 1.05, 0.08, -0.12),
-        (-0.03, -0.05, 0.85, -0.08, -0.06),
-    ]
-    for sx, sz, sh, tx, tz in stems:
-        b.cylinder(0.01, 0.014, sh, "MP_mat_batang", seg=6,
-                   pos=(sx, 0.32 + sh / 2, sz), rot=(tx, 0, tz))
-        for k in range(10):
-            y = 0.55 + (k / 10) * (sh - 0.25)
-            ang = k * 2.1
-            mat = "MP_mat_daun_gelap" if k % 2 == 0 else "MP_mat_daun_terang"
-            b.cone(0.035, 0.22, mat, seg=4,
-                   pos=(sx + math.cos(ang) * 0.07, y, sz + math.sin(ang) * 0.07),
-                   rot=(1.15, ang, 0), scale=(1, 1, 0.22), smooth=False)
+    b = MeshBuilder("MP_mesh_tanaman_tall", seed=702)
+    h = 0.34
+    ribs = lambda a: 1.0 + 0.022 * math.cos(16 * a)  # noqa: E731
+    b.lathe([(0.0, 0.0), (0.135, 0.0), (0.14, 0.01), (0.18, h - 0.02), (0.186, h),
+             (0.168, h), (0.163, h - 0.03)], "MP_mat_pot_abu", seg=48, radial=ribs)
+    soil_y = h - 0.03
+    b.lathe([(0.164, soil_y), (0.08, soil_y + 0.008), (0.0, soil_y + 0.01)], "MP_mat_tanah", seg=20)
+    for _ in range(10):
+        a, r = b.rng.random() * 6.283, 0.05 + b.rng.random() * 0.09
+        b.sphere(0.008 + b.rng.random() * 0.006, "MP_mat_kerikil", seg=6, rings=4,
+                 pos=(math.cos(a) * r, soil_y + 0.008, math.sin(a) * r), scale=(1, 0.6, 1.2))
+    stems = [(0, 0, 1.55, 0.05, -0.04), (-0.05, 0.04, 1.25, -0.1, 0.08),
+             (0.06, -0.03, 1.05, 0.08, -0.12), (-0.03, -0.05, 0.85, -0.08, -0.06)]
+    golden = math.radians(137.5)
+    for si, (sx, sz, sh, tx, tz) in enumerate(stems):
+        P = t_mat((sx, soil_y, sz), (tx, 0, tz))
+        # batang beruas: 6 segmen dengan cincin bekas daun
+        nseg = 6
+        for k in range(nseg):
+            y0 = sh * k / nseg
+            r0 = 0.014 - 0.004 * k / nseg
+            b.cylinder(r0 - 0.0007, r0, sh / nseg, "MP_mat_batang", seg=7,
+                       pos=(0, y0 + sh / nseg / 2, 0), parent=P)
+            b.cylinder(r0 + 0.0015, r0 + 0.0015, 0.005, "MP_mat_batang", seg=7,
+                       pos=(0, y0 + sh / nseg, 0), parent=P)
+        # daun spiral di setengah atas, makin rapat dan tegak ke pucuk
+        nleaf = 26
+        for k in range(nleaf):
+            t = k / (nleaf - 1)
+            y = sh * (0.4 + 0.6 * t ** 0.65)
+            yaw = k * golden + si * 1.3
+            el0 = math.radians(10 + 65 * t) + b.jitter(0.15)
+            ln = (0.27 - 0.09 * t) * (0.9 + b.rng.random() * 0.2)
+            _dracaena_leaf(b, P, (0, y, 0), yaw, el0, ln, 0.04 * (0.85 + b.rng.random() * 0.3),
+                           droop=math.radians(75 - 55 * t), variant=(k + si) % 2)
+        # pucuk: roset daun muda tegak
+        for k in range(7):
+            _dracaena_leaf(b, P, (0, sh, 0), k * golden + si, math.radians(68 + b.jitter(8)),
+                           0.13 + b.rng.random() * 0.05, 0.03, droop=math.radians(15),
+                           variant=(k + si + 1) % 2, rows=4)
     return b.to_mesh(mats)
 
 
@@ -367,21 +463,49 @@ def build_plant_tall(mats):
 # 8. Aksesori meja (props.js buildTableAccessory), origin = permukaan meja
 # ---------------------------------------------------------------------------
 def build_laptop_set(mats):
-    b = MeshBuilder("MP_mesh_laptop_set")
-    b.box(0.32, 0.015, 0.22, "MP_mat_baja", pos=(-0.18, 0.0075, 0.05))
-    b.box(0.32, 0.21, 0.012, "MP_mat_hitam", pos=(-0.18, 0.11, -0.055), rot=(-0.22, 0, 0))
-    # layar sedikit di depan bingkai (kode asli 0.007 m, dinaikkan agar tidak z-fighting)
-    b.plane(0.29, 0.18, "MP_mat_laptop_layar", pos=(-0.18, 0.11, -0.048), rot=(-0.22, 0, 0))
-    b.box(0.2, 0.016, 0.26, "MP_mat_kertas", pos=(0.22, 0.008, 0.08), rot=(0, 0.18, 0))
-    b.cylinder(0.036, 0.032, 0.16, "MP_mat_tumbler", seg=12, pos=(0.42, 0.08, -0.12))
+    b = MeshBuilder("MP_mesh_laptop_set", seed=801)
+    AL, BLK = "MP_mat_laptop_alu", "MP_mat_hitam"
+    # badan laptop (posisi dan ukuran dari kode: 0,32 x 0,015 x 0,22 di (-0,18, -, 0,05))
+    b.box(0.32, 0.015, 0.22, AL, pos=(-0.18, 0.0075, 0.05), bevel=0.005)
+    b.panel(0.3, 0.205, 0.001, "MP_mat_laptop_keyboard", AL, pos=(-0.18, 0.0155, 0.055),
+            rot=(-math.pi / 2, 0, 0))
+    # layar berengsel di tepi belakang, miring ke belakang 0,22 rad (kode)
+    H = t_mat((-0.18, 0.0145, -0.058), (-0.22, 0, 0))
+    b.box(0.32, 0.21, 0.006, AL, pos=(0, 0.106, -0.003), parent=H, bevel=0.003, seg=1)
+    b.box(0.312, 0.2, 0.0015, BLK, pos=(0, 0.107, 0.0006), parent=H)
+    b.panel(0.29, 0.18, 0.0008, "MP_mat_laptop_layar", BLK, pos=(0, 0.11, 0.0017), parent=H)
+    b.cylinder(0.005, 0.005, 0.26, AL, seg=10, pos=(0, 0.0, 0.0), rot=(0, 0, math.pi / 2), parent=H)
+    # buku tulis tertutup + pena di atasnya
+    NB = t_mat((0.22, 0.0, 0.08), (0, 0.18, 0))
+    b.box(0.2, 0.002, 0.26, "MP_mat_kertas", pos=(0, 0.001, 0), parent=NB, bevel=0.0008, seg=1)
+    b.box(0.195, 0.012, 0.255, "MP_mat_kertas_isi", pos=(0, 0.008, 0.001), parent=NB)
+    b.box(0.2, 0.002, 0.26, "MP_mat_kertas", pos=(0, 0.015, 0), parent=NB, bevel=0.0008, seg=1)
+    b.cylinder(0.0045, 0.0045, 0.13, "MP_mat_pena", seg=8, pos=(0.03, 0.0205, 0.0),
+               rot=(math.pi / 2, 0.35, 0), parent=NB)
+    b.cone(0.0045, 0.012, "MP_mat_hitam", seg=8, pos=(0.03 + math.sin(0.35) * 0.071, 0.0205,
+                                                    math.cos(0.35) * 0.071),
+           rot=(math.pi / 2, 0.35, 0), parent=NB)
+    # tumbler (kode: r 0,036/0,032, tinggi 0,16 di (0,42, -, -0,12))
+    b.lathe([(0.0, 0.0), (0.029, 0.0), (0.032, 0.004), (0.036, 0.134), (0.0355, 0.138)],
+            "MP_mat_tumbler", seg=24, pos=(0.42, 0, -0.12))
+    b.lathe([(0.0355, 0.138), (0.037, 0.14), (0.037, 0.157), (0.034, 0.16), (0.0, 0.161)],
+            "MP_mat_hitam", seg=24, pos=(0.42, 0, -0.12))
     return b.to_mesh(mats)
 
 
+BOTTLE = [(0.0, 0.003), (0.024, 0.0), (0.03, 0.004), (0.032, 0.018), (0.0313, 0.045),
+          (0.0318, 0.055), (0.032, 0.13), (0.0295, 0.152), (0.022, 0.17), (0.0155, 0.182),
+          (0.0135, 0.19), (0.0148, 0.192), (0.0135, 0.195), (0.013, 0.2)]
+
+
 def build_bottle_set(mats):
-    b = MeshBuilder("MP_mesh_botol_set")
-    for bx, bz in ((-0.22, 0.05), (0.14, -0.08)):
-        b.cylinder(0.032, 0.032, 0.2, "MP_mat_botol_glass", seg=12, pos=(bx, 0.1, bz))
-        b.cylinder(0.014, 0.014, 0.025, "MP_mat_tutup_biru", seg=10, pos=(bx, 0.21, bz))
+    b = MeshBuilder("MP_mesh_botol_set", seed=802)
+    for i, (bx, bz) in enumerate(((-0.22, 0.05), (0.14, -0.08))):
+        P = t_mat((bx, 0, bz), (0, b.rng.random() * 6.28, 0))
+        b.lathe(BOTTLE, "MP_mat_botol_glass", seg=20, parent=P)
+        b.lathe([(0.0322, 0.06), (0.0322, 0.122)], "MP_mat_botol_label", seg=24, parent=P)
+        b.lathe([(0.0136, 0.198), (0.0146, 0.2), (0.0146, 0.221), (0.012, 0.2235), (0.0, 0.224)],
+                "MP_mat_tutup_biru", seg=32, parent=P, radial=lambda a: 1 + 0.04 * max(0, math.cos(40 * a)))
     return b.to_mesh(mats)
 
 
