@@ -1,0 +1,240 @@
+"""Utilitas bersama untuk paket 4 (MP_).
+
+Semua geometri aset dibangun di "ruang Three.js lokal" (Y atas, Z selatan)
+supaya angka dari furniture.js / props.js bisa disalin apa adanya, lalu
+dikonversi ke ruang Blender (Z atas, Y utara) dengan matriks M:
+
+    Blender (X, Y, Z) = (x, -z, y)
+
+M adalah rotasi murni +90 derajat di sumbu X, jadi sudut rotasi di sumbu
+yang bersesuaian tetap sama nilainya (rotY Three = rot Z Blender).
+"""
+
+import json
+import math
+import os
+import subprocess
+
+import bmesh
+import bpy
+from mathutils import Matrix, Vector
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.normpath(os.path.join(HERE, "..", "..", ".."))
+SPEC_JS = os.path.join(REPO, "praktikum-threejs-06", "src", "scene", "layoutSpec.js")
+SPEC_CACHE = os.path.join(HERE, "layout_spec_cache.json")
+
+# Three -> Blender
+M3 = Matrix(((1, 0, 0), (0, 0, -1), (0, 1, 0)))
+M4 = M3.to_4x4()
+
+
+# ---------------------------------------------------------------------------
+# Spec
+# ---------------------------------------------------------------------------
+def load_spec():
+    """Baca LAYOUT_SPEC langsung dari layoutSpec.js lewat Node.
+
+    Bila Node tidak ada, pakai cache JSON terakhir yang tersimpan di repo.
+    """
+    url = "file:///" + SPEC_JS.replace("\\", "/")
+    code = (
+        f"import({json.dumps(url)}).then(m=>process.stdout.write("
+        "JSON.stringify(m.LAYOUT_SPEC)))"
+    )
+    try:
+        out = subprocess.run(
+            ["node", "-e", code], capture_output=True, text=True, check=True, timeout=60
+        ).stdout
+        spec = json.loads(out)
+        with open(SPEC_CACHE, "w", encoding="utf-8") as f:
+            json.dump({"furniture": spec["furniture"], "props": spec["props"],
+                       "staircase": spec["staircase"]}, f, indent=2)
+        print("[MP] spec dibaca dari layoutSpec.js")
+        return spec
+    except Exception as exc:  # noqa: BLE001
+        print(f"[MP] Node gagal ({exc}); memakai cache {SPEC_CACHE}")
+        with open(SPEC_CACHE, encoding="utf-8") as f:
+            return json.load(f)
+
+
+# ---------------------------------------------------------------------------
+# Matriks ruang Three
+# ---------------------------------------------------------------------------
+def t_rot(rx=0.0, ry=0.0, rz=0.0):
+    """Euler Three.js urutan 'XYZ' (matriks = Rx * Ry * Rz)."""
+    return (
+        Matrix.Rotation(rx, 4, "X")
+        @ Matrix.Rotation(ry, 4, "Y")
+        @ Matrix.Rotation(rz, 4, "Z")
+    )
+
+
+def t_mat(pos=(0, 0, 0), rot=(0, 0, 0), scale=(1, 1, 1)):
+    """Matriks lokal objek Three (T * R * S)."""
+    s = Matrix.Diagonal(Vector((scale[0], scale[1], scale[2], 1.0)))
+    return Matrix.Translation(Vector(pos)) @ t_rot(*rot) @ s
+
+
+def three_to_blender_loc(x, y, z):
+    return Vector((x, -z, y))
+
+
+# ---------------------------------------------------------------------------
+# Builder mesh: mengumpulkan primitif (dalam ruang Three) ke satu bmesh
+# ---------------------------------------------------------------------------
+class MeshBuilder:
+    """Kumpulkan primitif per material ke satu mesh (Ctrl+J di dalam aset)."""
+
+    def __init__(self, name):
+        self.name = name
+        self.bm = bmesh.new()
+        self.uv = self.bm.loops.layers.uv.new("UVMap")
+        self.mat_names = []
+
+    def _mat_index(self, mat):
+        if mat not in self.mat_names:
+            self.mat_names.append(mat)
+        return self.mat_names.index(mat)
+
+    def _absorb(self, tmp, matrix, mat):
+        """Salin bmesh sementara (ruang Three primitif) ke bmesh utama."""
+        idx = self._mat_index(mat)
+        full = M4 @ matrix
+        flip = full.to_3x3().determinant() < 0
+        tmp_uv = tmp.loops.layers.uv.active
+        vmap = {}
+        for v in tmp.verts:
+            vmap[v] = self.bm.verts.new(full @ v.co)
+        for f in tmp.faces:
+            loops = list(f.loops)
+            if flip:
+                loops.reverse()
+            try:
+                nf = self.bm.faces.new([vmap[l.vert] for l in loops])
+            except ValueError:
+                continue
+            nf.material_index = idx
+            nf.smooth = f.smooth
+            for nl, ol in zip(nf.loops, loops):
+                nl[self.uv].uv = ol[tmp_uv].uv if tmp_uv else (0.0, 0.0)
+        tmp.free()
+
+    # -- primitif (semua ukuran mengikuti konvensi Three.js) ---------------
+    def box(self, w, h, d, mat, pos=(0, 0, 0), rot=(0, 0, 0), parent=None,
+            scale=(1, 1, 1)):
+        tmp = bmesh.new()
+        bmesh.ops.create_cube(tmp, size=1.0, calc_uvs=True)
+        for v in tmp.verts:
+            v.co = Vector((v.co.x * w, v.co.y * h, v.co.z * d))
+        m = t_mat(pos, rot, scale)
+        if parent is not None:
+            m = parent @ m
+        self._absorb(tmp, m, mat)
+
+    def cylinder(self, r_top, r_bot, h, mat, seg=12, pos=(0, 0, 0), rot=(0, 0, 0),
+                 parent=None, scale=(1, 1, 1), smooth=True, caps=True):
+        tmp = bmesh.new()
+        bmesh.ops.create_cone(
+            tmp, cap_ends=caps, cap_tris=False, segments=seg,
+            radius1=r_bot, radius2=r_top, depth=h, calc_uvs=True,
+            matrix=Matrix.Rotation(-math.pi / 2, 4, "X"),  # sumbu Z -> Y (Three)
+        )
+        if smooth:
+            for f in tmp.faces:
+                f.smooth = len(f.verts) == 4
+        m = t_mat(pos, rot, scale)
+        if parent is not None:
+            m = parent @ m
+        self._absorb(tmp, m, mat)
+
+    def cone(self, r, h, mat, seg=8, **kw):
+        self.cylinder(0.0, r, h, mat, seg=seg, **kw)
+
+    def sphere(self, r, mat, seg=12, rings=8, pos=(0, 0, 0), rot=(0, 0, 0),
+               parent=None, scale=(1, 1, 1)):
+        tmp = bmesh.new()
+        bmesh.ops.create_uvsphere(
+            tmp, u_segments=seg, v_segments=rings, radius=r, calc_uvs=True,
+            matrix=Matrix.Rotation(-math.pi / 2, 4, "X"),
+        )
+        for f in tmp.faces:
+            f.smooth = True
+        m = t_mat(pos, rot, scale)
+        if parent is not None:
+            m = parent @ m
+        self._absorb(tmp, m, mat)
+
+    def plane(self, w, h, mat, pos=(0, 0, 0), rot=(0, 0, 0), parent=None):
+        """PlaneGeometry Three: di bidang XY, menghadap +Z."""
+        tmp = bmesh.new()
+        bmesh.ops.create_grid(tmp, x_segments=1, y_segments=1, size=0.5, calc_uvs=True)
+        for v in tmp.verts:
+            v.co = Vector((v.co.x * w, v.co.y * h, 0.0))
+        m = t_mat(pos, rot)
+        if parent is not None:
+            m = parent @ m
+        self._absorb(tmp, m, mat)
+
+    def to_mesh(self, materials):
+        me = bpy.data.meshes.new(self.name)
+        self.bm.normal_update()
+        self.bm.to_mesh(me)
+        self.bm.free()
+        for name in self.mat_names:
+            me.materials.append(materials[name])
+        return me
+
+
+# ---------------------------------------------------------------------------
+# Objek dan koleksi
+# ---------------------------------------------------------------------------
+def get_collection(name, parent=None):
+    col = bpy.data.collections.get(name)
+    if col is None:
+        col = bpy.data.collections.new(name)
+        (parent or bpy.context.scene.collection).children.link(col)
+    return col
+
+
+def make_empty(name, collection, parent=None):
+    ob = bpy.data.objects.new(name, None)
+    ob.empty_display_type = "PLAIN_AXES"
+    ob.empty_display_size = 0.3
+    collection.objects.link(ob)
+    if parent is not None:
+        ob.parent = parent
+    return ob
+
+
+def place(name, mesh, collection, three_pos=(0, 0, 0), rot_y=0.0, rot_x=0.0,
+          parent=None, props=None):
+    """Buat objek dari mesh (dipakai bersama = linked duplicate).
+
+    Posisi diberikan dalam koordinat Three, rotasi:
+      rot_x : rotasi di sumbu X lokal (diterapkan lebih dulu, mis. meja miring)
+      rot_y : rotY Three = rotasi Z Blender
+    Euler Blender 'XYZ' -> matriks Rz * Ry * Rx, sama dengan Three Ry(outer) * Rx(pivot).
+    """
+    ob = bpy.data.objects.new(name, mesh)
+    collection.objects.link(ob)
+    if parent is not None:
+        ob.parent = parent
+    ob.location = three_to_blender_loc(*three_pos)
+    ob.rotation_mode = "XYZ"
+    ob.rotation_euler = (rot_x, 0.0, rot_y)
+    for k, v in (props or {}).items():
+        ob[k] = v
+    return ob
+
+
+def reset_scene():
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    sc = bpy.context.scene
+    sc.unit_settings.system = "METRIC"
+    sc.unit_settings.scale_length = 1.0
+    sc.unit_settings.length_unit = "METERS"
+
+
+def tri_count(mesh):
+    return sum(len(p.vertices) - 2 for p in mesh.polygons)

@@ -1,0 +1,303 @@
+{
+  "furniture": {
+    "redDividerWall": {
+      "mainSegment": {
+        "minX": -11.5,
+        "maxX": 2.2,
+        "z": 0.9,
+        "thickness": 0.22,
+        "height": 0.92
+      },
+      "westReturn": {
+        "x": -11.5,
+        "minZ": -1.6,
+        "maxZ": 0.9,
+        "thickness": 0.22,
+        "height": 0.92
+      }
+    },
+    "canteenBenchTables": [
+      {
+        "x": -7.2,
+        "z": -0.35,
+        "length": 3,
+        "width": 0.72,
+        "height": 0.74
+      },
+      {
+        "x": -3.5,
+        "z": -0.35,
+        "length": 3,
+        "width": 0.72,
+        "height": 0.74
+      },
+      {
+        "x": 0.2,
+        "z": -0.35,
+        "length": 3,
+        "width": 0.72,
+        "height": 0.74
+      }
+    ],
+    "lesehanTables": [
+      {
+        "x": -9.6,
+        "z": 2.2,
+        "w": 1.5,
+        "d": 0.95,
+        "rotY": 0,
+        "tilted": false
+      },
+      {
+        "x": -6.2,
+        "z": 2.2,
+        "w": 1.5,
+        "d": 0.95,
+        "rotY": 0.02,
+        "tilted": false
+      },
+      {
+        "x": -2.8,
+        "z": 2.2,
+        "w": 1.5,
+        "d": 0.95,
+        "rotY": -0.01,
+        "tilted": false
+      },
+      {
+        "x": 0.6,
+        "z": 2.2,
+        "w": 1.5,
+        "d": 0.95,
+        "rotY": 0,
+        "tilted": false
+      },
+      {
+        "x": 4.2,
+        "z": 2.2,
+        "w": 1.5,
+        "d": 0.95,
+        "rotY": 0.03,
+        "tilted": false
+      },
+      {
+        "x": -9.5,
+        "z": 5.2,
+        "w": 1.5,
+        "d": 0.95,
+        "rotY": 0.05,
+        "tilted": false
+      },
+      {
+        "x": -5.5,
+        "z": 5,
+        "w": 1.5,
+        "d": 0.95,
+        "rotY": 0.15,
+        "tilted": true
+      },
+      {
+        "x": -1.5,
+        "z": 5.2,
+        "w": 1.5,
+        "d": 0.95,
+        "rotY": -0.03,
+        "tilted": false
+      },
+      {
+        "x": 2.8,
+        "z": 5,
+        "w": 1.5,
+        "d": 0.95,
+        "rotY": -0.1,
+        "tilted": true
+      },
+      {
+        "x": 6.5,
+        "z": 5.1,
+        "w": 1.5,
+        "d": 0.95,
+        "rotY": 0.02,
+        "tilted": false
+      }
+    ],
+    "steelPicnicTables": [
+      {
+        "x": 14.5,
+        "z": -11.5,
+        "topSize": 1.35,
+        "height": 0.75,
+        "rotY": 0
+      },
+      {
+        "x": 18.8,
+        "z": -11.5,
+        "topSize": 1.35,
+        "height": 0.75,
+        "rotY": 0
+      },
+      {
+        "x": 14.5,
+        "z": -7.5,
+        "topSize": 1.35,
+        "height": 0.75,
+        "rotY": 0.03
+      },
+      {
+        "x": 18.8,
+        "z": -7.5,
+        "topSize": 1.35,
+        "height": 0.75,
+        "rotY": -0.02
+      },
+      {
+        "x": 14.8,
+        "z": -3.2,
+        "topSize": 1.35,
+        "height": 0.75,
+        "rotY": 0
+      },
+      {
+        "x": 18.8,
+        "z": -3.2,
+        "topSize": 1.35,
+        "height": 0.75,
+        "rotY": 0.01
+      }
+    ],
+    "wingBWhiteCounter": {
+      "minX": 11.7,
+      "maxX": 13.6,
+      "z": -10.8,
+      "length": 2.6,
+      "width": 0.55,
+      "height": 0.85
+    },
+    "officeInteriorTable": {
+      "x": 7.9,
+      "z": -4.4,
+      "w": 2.8,
+      "d": 1.2
+    }
+  },
+  "props": {
+    "printingStation": {
+      "x": 2.75,
+      "z": -3.2,
+      "rotY": 0
+    },
+    "wallDisplayCabinet": {
+      "x": 3.9,
+      "y": 2.45,
+      "z": -4.05,
+      "w": 3,
+      "h": 0.85,
+      "d": 0.28
+    },
+    "blueRuleSign": {
+      "x": -1.8,
+      "z": 0.35,
+      "rotY": 0.08
+    },
+    "perhatianSigns": [
+      {
+        "x": 11.21,
+        "y": 1.86,
+        "z": 2.24,
+        "rotY": -1.12,
+        "title": "PERHATIAN"
+      },
+      {
+        "x": 3.55,
+        "y": 1.75,
+        "z": -4.15,
+        "rotY": 0,
+        "title": "PERHATIAN"
+      }
+    ],
+    "fireExtinguishers": [
+      {
+        "x": -9.8,
+        "y": 1.15,
+        "z": -6.39
+      },
+      {
+        "x": -13.5,
+        "y": 1.25,
+        "z": -1.47
+      }
+    ],
+    "wallFans": [
+      {
+        "x": -3.5,
+        "y": 2.55,
+        "z": -1.55,
+        "rotY": 0
+      },
+      {
+        "x": -8.5,
+        "y": 2.55,
+        "z": -1.55,
+        "rotY": 0
+      }
+    ],
+    "pottedPlants": [
+      {
+        "x": 3.1,
+        "z": -3.9,
+        "size": "medium"
+      },
+      {
+        "x": 4.8,
+        "z": -3.9,
+        "size": "medium"
+      },
+      {
+        "x": 10.6,
+        "z": -1.9,
+        "size": "tall"
+      },
+      {
+        "x": 11.3,
+        "z": 0.3,
+        "size": "medium"
+      }
+    ],
+    "tableAccessories": [
+      {
+        "tableIndex": 3,
+        "type": "laptop-study"
+      },
+      {
+        "tableIndex": 1,
+        "type": "laptop-study"
+      },
+      {
+        "tableIndex": 7,
+        "type": "bottles"
+      }
+    ],
+    "cat": {
+      "x": 5.5,
+      "z": 0.1,
+      "rotY": -0.65,
+      "pose": "lounging"
+    }
+  },
+  "staircase": {
+    "startX": 13.8,
+    "startZ": -4.2,
+    "endX": 13.8,
+    "endZ": 0.6,
+    "landingX": 11.5,
+    "landingZ": 0.6,
+    "width": 1.55,
+    "stepCount": 16,
+    "totalRise": 3.35,
+    "curvedDrumCenter": {
+      "x": 12.6,
+      "z": 1.5
+    },
+    "curvedDrumRadius": 1.85
+  }
+}

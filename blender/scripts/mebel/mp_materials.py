@@ -1,0 +1,89 @@
+"""Definisi material paket 4 (Principled BSDF sederhana).
+
+Warna ditulis dalam hex sRGB (sama seperti materials.js / props.js) lalu
+dikonversi ke linear untuk Blender. Tahap blockout hanya memakai warna,
+roughness, dan metallic. Tekstur ditambahkan di tahap detail.
+"""
+
+import bpy
+
+
+def srgb_to_linear(c):
+    return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
+
+
+def hex_rgba(h, alpha=1.0):
+    r, g, b = (h >> 16) & 255, (h >> 8) & 255, h & 255
+    return (srgb_to_linear(r / 255), srgb_to_linear(g / 255), srgb_to_linear(b / 255), alpha)
+
+
+# nama: (warna, roughness, metallic, opsi)
+MATERIALS = {
+    # mebel
+    "MP_mat_kayu_gelap": (0x5a3a26, 0.70, 0.0, {}),
+    "MP_mat_laminasi_putih": (0xE9ECEF, 0.36, 0.0, {}),
+    "MP_mat_baja_putih": (0xE4E6E3, 0.45, 0.35, {}),
+    # printing station
+    "MP_mat_kabinet_putih": (0xECEEEA, 0.50, 0.10, {}),
+    "MP_mat_teal": (0x38A3B8, 0.42, 0.10, {}),
+    "MP_mat_hitam": (0x1C2026, 0.42, 0.55, {}),
+    "MP_mat_baja": (0xB4BCC4, 0.42, 0.70, {}),
+    "MP_mat_ps_panel_bawah": (0xF1F5F9, 0.45, 0.0, {}),
+    "MP_mat_ps_konsol": (0x1E293B, 0.40, 0.0, {}),
+    "MP_mat_ps_header": (0x0F172A, 0.35, 0.0, {}),
+    "MP_mat_ps_layar": (0xE0F2FE, 0.25, 0.0, {"emission": (0xFFFFFF, 0.55)}),
+    # papan
+    "MP_mat_papan_biru": (0x1D4F91, 0.42, 0.05, {}),
+    "MP_mat_perhatian_atas": (0xDFB426, 0.45, 0.0, {}),
+    "MP_mat_perhatian_bawah": (0xDFB426, 0.45, 0.0, {}),
+    "MP_mat_alarm_merah": (0xB91C1C, 0.40, 0.0, {}),
+    # lemari display dinding
+    "MP_mat_kayu_terang": (0xC8A57A, 0.60, 0.0, {}),
+    "MP_mat_lemari_glass": (0xCFE3EA, 0.04, 0.0, {"alpha": 0.2}),
+    "MP_mat_lampu_neon": (0xFFF7E6, 0.20, 0.0, {"emission": (0xFFE9BD, 1.6)}),
+    # tanaman
+    "MP_mat_pot_putih": (0xF1F5F9, 0.42, 0.0, {}),
+    "MP_mat_pot_abu": (0x9CA3AF, 0.78, 0.0, {}),
+    "MP_mat_tanah": (0x3F2E21, 0.95, 0.0, {}),
+    "MP_mat_batang": (0x3B6E28, 0.70, 0.0, {}),
+    "MP_mat_daun_gelap": (0x2D5A27, 0.85, 0.0, {}),
+    "MP_mat_daun_terang": (0x4C8C38, 0.82, 0.0, {}),
+    "MP_mat_lidah_mertua": (0x244D22, 0.65, 0.0, {}),
+    "MP_mat_lidah_mertua_tepi": (0x84A92C, 0.65, 0.0, {}),
+    # aksesori
+    "MP_mat_laptop_layar": (0x3B82F6, 0.30, 0.0, {"emission": (0x60A5FA, 0.75)}),
+    "MP_mat_kertas": (0xFEF3C7, 0.70, 0.0, {}),
+    "MP_mat_tumbler": (0x0F766E, 0.35, 0.0, {}),
+    "MP_mat_botol_glass": (0x93C5FD, 0.15, 0.0, {"alpha": 0.7}),
+    "MP_mat_tutup_biru": (0x1D4ED8, 0.40, 0.0, {}),
+    # kucing
+    "MP_mat_bulu_putih": (0xF4F1EA, 0.85, 0.0, {}),
+    "MP_mat_bulu_taupe": (0x8B8076, 0.88, 0.0, {}),
+    "MP_mat_bulu_coklat": (0x433831, 0.86, 0.0, {}),
+    "MP_mat_kucing_pink": (0xE89CA6, 0.65, 0.0, {}),
+    "MP_mat_kucing_mata": (0x7EC8E3, 0.20, 0.0, {}),
+    "MP_mat_kucing_pupil": (0x111827, 0.10, 0.0, {}),
+}
+
+
+def build_materials():
+    mats = {}
+    for name, (color, rough, metal, opt) in MATERIALS.items():
+        mat = bpy.data.materials.new(name)
+        mat.use_nodes = True
+        bsdf = mat.node_tree.nodes.get("Principled BSDF")
+        alpha = opt.get("alpha", 1.0)
+        bsdf.inputs["Base Color"].default_value = hex_rgba(color)
+        bsdf.inputs["Roughness"].default_value = rough
+        bsdf.inputs["Metallic"].default_value = metal
+        if alpha < 1.0:
+            bsdf.inputs["Alpha"].default_value = alpha
+            mat.surface_render_method = "BLENDED"
+            mat.use_backface_culling = False
+        if "emission" in opt:
+            ecol, strength = opt["emission"]
+            bsdf.inputs["Emission Color"].default_value = hex_rgba(ecol)
+            bsdf.inputs["Emission Strength"].default_value = strength
+        mat.diffuse_color = hex_rgba(color, alpha)  # warna viewport solid
+        mats[name] = mat
+    return mats
