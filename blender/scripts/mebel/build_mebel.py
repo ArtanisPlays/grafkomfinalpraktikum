@@ -16,6 +16,7 @@ import bpy
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import mp_assets as A  # noqa: E402
+import mp_cat  # noqa: E402
 from mp_materials import build_materials  # noqa: E402
 from mp_util import (REPO, get_collection, load_spec, make_empty, place,  # noqa: E402
                      reset_scene, tri_count, M3)
@@ -133,13 +134,14 @@ def build():
 
     # 7. Kucing ----------------------------------------------------------------
     c = props["cat"]
-    body = put("MP_kucing", A.build_cat_body(mats), (c["x"], 0.0, c["z"]),
-               rot_y=c.get("rotY", 0.0), note="cat (badan)")
-    head = bpy.data.objects.new("MP_kucing_kepala", A.build_cat_head(mats))
+    body_me, head_me = mp_cat.build_cat(mats)
+    body = put("MP_kucing", body_me, (c["x"], 0.0, c["z"]), rot_y=c.get("rotY", 0.0),
+               note="cat (badan + ekor)")
+    head = bpy.data.objects.new("MP_kucing_kepala", head_me)
     col.objects.link(head)
     head.parent = body
-    head.location = M3 @ Vector(A.CAT_NECK)  # pivot leher, ruang lokal badan
-    report.append(("MP_kucing_kepala", A.CAT_NECK, 0.0, 0.0, "anak MP_kucing, pivot leher (lokal)"))
+    head.location = M3 @ mp_cat.NECK  # pivot leher, ruang lokal badan
+    report.append(("MP_kucing_kepala", tuple(mp_cat.NECK), 0.0, 0.0, "anak MP_kucing, pivot leher (lokal)"))
 
     return report
 

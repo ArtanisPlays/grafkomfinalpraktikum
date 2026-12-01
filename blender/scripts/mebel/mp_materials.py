@@ -66,13 +66,10 @@ MATERIALS = {
     "MP_mat_botol_glass": (0x93C5FD, 0.08, 0.0, {"alpha": 0.55}),
     "MP_mat_botol_label": (0xFFFFFF, 0.40, 0.0, {}),
     "MP_mat_tutup_biru": (0x1D4ED8, 0.40, 0.0, {}),
-    # kucing
-    "MP_mat_bulu_putih": (0xF4F1EA, 0.85, 0.0, {}),
-    "MP_mat_bulu_taupe": (0x8B8076, 0.88, 0.0, {}),
-    "MP_mat_bulu_coklat": (0x433831, 0.86, 0.0, {}),
-    "MP_mat_kucing_pink": (0xE89CA6, 0.65, 0.0, {}),
-    "MP_mat_kucing_mata": (0x7EC8E3, 0.20, 0.0, {}),
-    "MP_mat_kucing_pupil": (0x111827, 0.10, 0.0, {}),
+    # kucing (bulu satu atlas 2048; warna dari tekstur hasil rasterisasi mp_cat)
+    "MP_mat_bulu_kucing": (0xFFFFFF, 0.85, 0.0, {}),
+    "MP_mat_kucing_mata": (0xFFFFFF, 0.08, 0.0, {}),
+    "MP_mat_kucing_kumis": (0xFFFFFF, 0.40, 0.0, {"double": True}),
 }
 
 
