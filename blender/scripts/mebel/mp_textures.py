@@ -221,3 +221,37 @@ def painted_steel_white(seed=907, n=512):
     height = -(blur(chips, 1) * 0.8)
     nrm = normal_from_height(height, 2.0)
     return to_image("MP_tex_baja_putih_col", col), to_image("MP_tex_baja_putih_nrm", nrm, True, 92)
+
+
+# ---------------------------------------------------------------------------
+# Tekstur printing station dan lemari display
+# ---------------------------------------------------------------------------
+def white_grime(seed=1201, n=1024):
+    """Badan kabinet putih: kusam, bekas tangan, lecet. Tile 1,0 m."""
+    rng = np.random.default_rng(seed)
+    base = hexrgb(0xECEEEA)
+    col = np.ones((n, n, 3)) * base + ((fbm(n, n, 8, 8, rng, 5) - 0.5) * 0.04)[..., None]
+    grime = np.clip((fbm(n, n, 4, 4, rng, 4) - 0.5) * 3, 0, 1) * 0.08
+    col -= grime[..., None] * np.array([0.75, 0.8, 0.95])
+    prints = blobs(n, n, rng, 10, 6, 16) * 0.05  # bekas tangan
+    col -= prints[..., None] * np.array([0.8, 0.85, 1.0])
+    scr = scratches(n, n, rng, 120, 8, 70)
+    col -= scr[..., None] * 0.06
+    nrm = normal_from_height(-scr * 0.6, 1.0)
+    return to_image("MP_tex_kabinet_putih_col", col), to_image("MP_tex_kabinet_putih_nrm", nrm, True, 92)
+
+
+def plywood_light(seed=501, h=512, w=1024):
+    """Kayu lapis terang (port buildPlywoodTexture materials.js). Tile 1,2 x 0,6 m."""
+    rng = np.random.default_rng(seed)
+    u = (np.arange(w) / w)[None, :]
+    # figur rotary-cut lebih halus daripada kode asli (warp 7 tampak berpusar di 3 m)
+    warp = fbm(h, w, 2, 3, rng, 3) * 2.2 + fbm(h, w, 6, 3, rng, 2) * 0.5
+    bands = np.sin((u * 9 + warp) * np.pi * 2) * 0.5 + 0.5
+    pores = fbm(h, w, 180, 12, rng, 2)
+    k = 0.86 + bands * 0.14 + (pores - 0.5) * 0.14
+    dirty = fbm(h, w, 3, 3, rng, 3)
+    col = np.dstack([186 / 255 * k * (0.88 + dirty * 0.2),
+                     136 / 255 * k * (0.86 + dirty * 0.2),
+                     88 / 255 * k * (0.84 + dirty * 0.2)])
+    return to_image("MP_tex_kayu_lapis_col", col), None

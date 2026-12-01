@@ -90,15 +90,19 @@ def build():
     ph = props["perhatianSigns"]
     s0, s1 = ph[0], ph[1]
     p0 = (s0["x"], s0["y"], s0["z"])
-    put("MP_papan_perhatian_01_tangga", A.build_perhatian_double(mats), p0,
-        rot_y=s0["rotY"], parent=g, note="perhatianSigns[0] (cek bersama Sandy)",
-        props_={"cek_posisi": "dinding drum tangga paket WB_"})
-    put("MP_alarm_bel_dekat_perhatian_01", A.build_alarm_bell(mats),
-        rot_y_offset(p0, A.ALARM_BEL_OFFSET, s0["rotY"]), rot_y=s0["rotY"], parent=g,
-        note="bel alarm di samping PERHATIAN #1")
-    put("MP_alarm_callpoint_dekat_perhatian_01", A.build_alarm_callpoint(mats),
-        rot_y_offset(p0, A.ALARM_CALLPOINT_OFFSET, s0["rotY"]), rot_y=s0["rotY"], parent=g,
-        note="call point di samping PERHATIAN #1")
+    # Papan #1 dilengkungkan mengikuti drum tangga (building.js); pusatnya tetap di spec.
+    r0 = A.drum_radius_at(p0)
+    cek = {"cek_posisi": "dinding drum tangga paket WB_ (building.js r 1,68)"}
+    put("MP_papan_perhatian_01_tangga", A.build_perhatian_double(mats, bend_r=r0), p0,
+        rot_y=s0["rotY"], parent=g, note=f"perhatianSigns[0] lengkung r={r0:.3f} (cek bersama Sandy)",
+        props_=cek)
+    # Alarm: sudut tangensial sama dengan props.js, tetapi ditempel di permukaan drum
+    pos, ry = A.drum_mount(p0, s0["rotY"], A.ALARM_BEL_OFFSET)
+    put("MP_alarm_bel_dekat_perhatian_01", A.build_alarm_bell(mats), pos, rot_y=ry, parent=g,
+        note="bel alarm, menempel drum", props_=cek)
+    pos, ry = A.drum_mount(p0, s0["rotY"], A.ALARM_CALLPOINT_OFFSET)
+    put("MP_alarm_callpoint_dekat_perhatian_01", A.build_alarm_callpoint(mats), pos, rot_y=ry,
+        parent=g, note="call point, menempel drum", props_=cek)
     put("MP_papan_perhatian_02_printing", A.build_perhatian_single(mats),
         (s1["x"], s1["y"], s1["z"]), rot_y=s1["rotY"], parent=g, note="perhatianSigns[1]")
 

@@ -210,6 +210,70 @@ class MeshBuilder:
             m = parent @ m
         self._absorb(tmp, m, mat)
 
+    def panel(self, w, h, t, mat_front, mat_side, mat_back=None, segs=1, bend_r=None,
+              pos=(0, 0, 0), rot=(0, 0, 0), parent=None, mirror_back=True):
+        """Pelat w x h x t (ruang Three, muka depan +Z) dengan UV 0..1 di muka depan
+        dan belakang (belakang dicerminkan agar tulisan terbaca dari belakang).
+
+        bend_r: bila diisi, pelat dilengkungkan mengikuti silinder vertikal yang
+        sumbunya berada di (0, *, -bend_r) relatif pusat pelat (dinding lengkung).
+        """
+        mat_back = mat_back or mat_side
+        m = t_mat(pos, rot)
+        if parent is not None:
+            m = parent @ m
+
+        def bend(p):
+            if not bend_r:
+                return p
+            phi = p.x / bend_r
+            r = bend_r + p.z
+            return Vector((r * math.sin(phi), p.y, r * math.cos(phi) - bend_r))
+
+        xs = [-w / 2 + w * i / segs for i in range(segs + 1)]
+        smooth = bool(bend_r)
+
+        def surface(quads, mat, expect, sm, uvs=None):
+            tmp = bmesh.new()
+            uvl = tmp.loops.layers.uv.new("UVMap")
+            for qi, q in enumerate(quads):
+                vs = [tmp.verts.new(c) for c in q]
+                f = tmp.faces.new(vs)
+                f.normal_update()
+                if f.normal.dot(expect) < 0:
+                    f.normal_flip()
+                f.smooth = sm
+                for l in f.loops:
+                    c = l.vert.co
+                    l[uvl].uv = uvs(c) if uvs else (0.5, 0.5)
+            # verteks bersama antar quad supaya permukaan lengkung mulus
+            bmesh.ops.remove_doubles(tmp, verts=tmp.verts, dist=1e-7)
+            for v in tmp.verts:
+                v.co = bend(v.co)
+            tmp.normal_update()
+            self._absorb(tmp, m, mat)
+
+        hz = t / 2
+        front = [[Vector((xs[i], -h / 2, hz)), Vector((xs[i + 1], -h / 2, hz)),
+                  Vector((xs[i + 1], h / 2, hz)), Vector((xs[i], h / 2, hz))] for i in range(segs)]
+        back = [[Vector((xs[i], -h / 2, -hz)), Vector((xs[i + 1], -h / 2, -hz)),
+                 Vector((xs[i + 1], h / 2, -hz)), Vector((xs[i], h / 2, -hz))] for i in range(segs)]
+        surface(front, mat_front, Vector((0, 0, 1)), smooth,
+                lambda c: ((c.x + w / 2) / w, (c.y + h / 2) / h))
+        surface(back, mat_back, Vector((0, 0, -1)), smooth,
+                lambda c: ((1 - (c.x + w / 2) / w) if mirror_back else (c.x + w / 2) / w,
+                           (c.y + h / 2) / h))
+        sides = []
+        for yy in (-h / 2, h / 2):
+            sides += [[Vector((xs[i], yy, -hz)), Vector((xs[i + 1], yy, -hz)),
+                       Vector((xs[i + 1], yy, hz)), Vector((xs[i], yy, hz))] for i in range(segs)]
+        surface(sides[:segs], mat_side, Vector((0, -1, 0)), False)
+        surface(sides[segs:], mat_side, Vector((0, 1, 0)), False)
+        for xx, sgn in ((-w / 2, -1), (w / 2, 1)):
+            q = [[Vector((xx, -h / 2, -hz)), Vector((xx, -h / 2, hz)),
+                  Vector((xx, h / 2, hz)), Vector((xx, h / 2, -hz))]]
+            surface(q, mat_side, Vector((sgn, 0, 0)), False)
+
     def plane(self, w, h, mat, pos=(0, 0, 0), rot=(0, 0, 0), parent=None):
         """PlaneGeometry Three: di bidang XY, menghadap +Z."""
         tmp = bmesh.new()

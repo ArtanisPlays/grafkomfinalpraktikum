@@ -24,22 +24,27 @@ MATERIALS = {
     "MP_mat_laminasi_putih": (0xFFFFFF, 0.36, 0.0, {}),  # warna dari tekstur
     "MP_mat_baja_putih": (0xFFFFFF, 0.48, 0.25, {}),  # warna dari tekstur
     "MP_mat_karet_hitam": (0x1A1A1A, 0.85, 0.0, {}),
-    # printing station
-    "MP_mat_kabinet_putih": (0xECEEEA, 0.50, 0.10, {}),
+    # printing station (material bertulisan: warna dasar putih, warna dari tekstur)
+    "MP_mat_kabinet_putih": (0xFFFFFF, 0.50, 0.10, {}),
     "MP_mat_teal": (0x38A3B8, 0.42, 0.10, {}),
     "MP_mat_hitam": (0x1C2026, 0.42, 0.55, {}),
     "MP_mat_baja": (0xB4BCC4, 0.42, 0.70, {}),
-    "MP_mat_ps_panel_bawah": (0xF1F5F9, 0.45, 0.0, {}),
+    "MP_mat_ps_bawah": (0xFFFFFF, 0.45, 0.0, {}),
+    "MP_mat_ps_panel": (0xFFFFFF, 0.40, 0.0, {}),
     "MP_mat_ps_konsol": (0x1E293B, 0.40, 0.0, {}),
-    "MP_mat_ps_header": (0x0F172A, 0.35, 0.0, {}),
-    "MP_mat_ps_layar": (0xE0F2FE, 0.25, 0.0, {"emission": (0xFFFFFF, 0.55)}),
+    "MP_mat_ps_rumah_gelap": (0x0F172A, 0.40, 0.05, {}),
+    "MP_mat_ps_header": (0xFFFFFF, 0.35, 0.0, {}),
+    "MP_mat_ps_layar": (0xFFFFFF, 0.25, 0.0, {"emission": (0xFFFFFF, 0.55), "emission_tex": True}),
     # papan
-    "MP_mat_papan_biru": (0x1D4F91, 0.42, 0.05, {}),
-    "MP_mat_perhatian_atas": (0xDFB426, 0.45, 0.0, {}),
-    "MP_mat_perhatian_bawah": (0xDFB426, 0.45, 0.0, {}),
+    "MP_mat_papan_biru": (0xFFFFFF, 0.42, 0.05, {}),
+    "MP_mat_bingkai_coklat": (0x3B2314, 0.55, 0.0, {}),
+    "MP_mat_perhatian_atas": (0xFFFFFF, 0.45, 0.0, {}),
+    "MP_mat_perhatian_bawah": (0xFFFFFF, 0.45, 0.0, {}),
+    "MP_mat_perhatian_tepi": (0xDFB426, 0.45, 0.0, {}),
     "MP_mat_alarm_merah": (0xB91C1C, 0.40, 0.0, {}),
+    "MP_mat_putih_polos": (0xF5F5F2, 0.30, 0.0, {}),
     # lemari display dinding
-    "MP_mat_kayu_terang": (0xC8A57A, 0.60, 0.0, {}),
+    "MP_mat_kayu_terang": (0xFFFFFF, 0.60, 0.0, {}),
     "MP_mat_lemari_glass": (0xCFE3EA, 0.04, 0.0, {"alpha": 0.2}),
     "MP_mat_lampu_neon": (0xFFF7E6, 0.20, 0.0, {"emission": (0xFFE9BD, 1.6)}),
     # tanaman
@@ -73,23 +78,39 @@ TILE = {
     "MP_mat_kayu_gelap": (2.0, 0.5),
     "MP_mat_laminasi_putih": (1.2, 1.2),
     "MP_mat_baja_putih": (0.4, 0.4),
+    "MP_mat_kabinet_putih": (1.0, 1.0),
+    "MP_mat_kayu_terang": (1.2, 0.6),
 }
 
-# material -> (fungsi generator di mp_textures, kekuatan normal map)
+# material -> (modul, fungsi generator, kekuatan normal map)
+# Generator mengembalikan (gambar_warna, gambar_normal_atau_None) atau satu gambar.
 TEXTURED = {
-    "MP_mat_kayu_gelap": ("wood_dark", 0.4),
-    "MP_mat_laminasi_putih": ("laminate_white", 0.25),
-    "MP_mat_baja_putih": ("painted_steel_white", 0.5),
+    "MP_mat_kayu_gelap": ("mp_textures", "wood_dark", 0.4),
+    "MP_mat_laminasi_putih": ("mp_textures", "laminate_white", 0.25),
+    "MP_mat_baja_putih": ("mp_textures", "painted_steel_white", 0.5),
+    "MP_mat_kabinet_putih": ("mp_textures", "white_grime", 0.2),
+    "MP_mat_kayu_terang": ("mp_textures", "plywood_light", 0.0),
+    "MP_mat_ps_layar": ("mp_signs", "tex_ps_layar", 0.0),
+    "MP_mat_ps_panel": ("mp_signs", "tex_ps_panel", 0.0),
+    "MP_mat_ps_bawah": ("mp_signs", "tex_ps_bawah", 0.0),
+    "MP_mat_ps_header": ("mp_signs", "tex_ps_header", 0.0),
+    "MP_mat_papan_biru": ("mp_signs", "tex_papan_biru", 0.0),
+    "MP_mat_perhatian_atas": ("mp_signs", "tex_perhatian_atas", 0.0),
+    "MP_mat_perhatian_bawah": ("mp_signs", "tex_perhatian_bawah", 0.0),
 }
 
 
-def _hook_textures(mat, col_img, nrm_img, strength):
+def _hook_textures(mat, col_img, nrm_img, strength, emission_tex=False):
     nt = mat.node_tree
     bsdf = nt.nodes["Principled BSDF"]
     tc = nt.nodes.new("ShaderNodeTexImage")
     tc.image = col_img
     tc.location = (-600, 300)
     nt.links.new(tc.outputs["Color"], bsdf.inputs["Base Color"])
+    if emission_tex:
+        nt.links.new(tc.outputs["Color"], bsdf.inputs["Emission Color"])
+    if nrm_img is None:
+        return
     tn = nt.nodes.new("ShaderNodeTexImage")
     tn.image = nrm_img
     tn.location = (-600, -100)
@@ -101,7 +122,7 @@ def _hook_textures(mat, col_img, nrm_img, strength):
 
 
 def build_materials():
-    import mp_textures
+    import importlib
     mats = {}
     for name, (color, rough, metal, opt) in MATERIALS.items():
         mat = bpy.data.materials.new(name)
@@ -121,8 +142,9 @@ def build_materials():
             bsdf.inputs["Emission Strength"].default_value = strength
         mat.diffuse_color = hex_rgba(color, alpha)  # warna viewport solid
         if name in TEXTURED:
-            fn, strength = TEXTURED[name]
-            col_img, nrm_img = getattr(mp_textures, fn)()
-            _hook_textures(mat, col_img, nrm_img, strength)
+            mod, fn, strength = TEXTURED[name]
+            res = getattr(importlib.import_module(mod), fn)()
+            col_img, nrm_img = res if isinstance(res, tuple) else (res, None)
+            _hook_textures(mat, col_img, nrm_img, strength, opt.get("emission_tex", False))
         mats[name] = mat
     return mats

@@ -137,88 +137,187 @@ def build_lesehan_table(w, d, mats, variant="A"):
 
 # ---------------------------------------------------------------------------
 # 3. Printing station (props.js buildPrintingStation)
+#    Ukuran blok utama sama dengan kode. Detail tahap 3: bevel, roda kastor
+#    dengan garpu dan pelat, pelat bertulisan terpisah (UV 0..1), bezel layar,
+#    dan bibir baki kertas di bawah slot keluaran.
 # ---------------------------------------------------------------------------
 def build_printing_station(mats):
-    b = MeshBuilder("MP_mesh_printing_station")
+    b = MeshBuilder("MP_mesh_printing_station", seed=303)
+    BLK, STEEL, WHITE = "MP_mat_hitam", "MP_mat_baja", "MP_mat_kabinet_putih"
     for wx, wz in ((-0.36, -0.22), (0.36, -0.22), (-0.36, 0.22), (0.36, 0.22)):
-        b.cylinder(0.03, 0.03, 0.025, "MP_mat_hitam", seg=12, pos=(wx, 0.03, wz),
-                   rot=(0, 0, math.pi / 2))
-    b.box(0.86, 0.86, 0.56, "MP_mat_kabinet_putih", pos=(0, 0.49, 0))
+        b.cylinder(0.03, 0.03, 0.022, BLK, seg=16, pos=(wx, 0.03, wz), rot=(0, 0, math.pi / 2))
+        b.cylinder(0.008, 0.008, 0.026, STEEL, seg=8, pos=(wx, 0.03, wz), rot=(0, 0, math.pi / 2))
+        for fx in (-0.015, 0.015):
+            b.box(0.003, 0.034, 0.03, STEEL, pos=(wx + fx, 0.047, wz))
+        b.box(0.05, 0.005, 0.05, STEEL, pos=(wx, 0.0625, wz), bevel=0.002, seg=1)
+    b.box(0.86, 0.86, 0.56, WHITE, pos=(0, 0.49, 0), bevel=0.008)
     for sx in (-0.435, 0.435):
-        b.box(0.03, 1.12, 0.54, "MP_mat_teal", pos=(sx, 0.62, 0))
-    b.box(0.82, 0.58, 0.02, "MP_mat_ps_panel_bawah", pos=(0, 0.36, 0.285))
-    b.box(0.84, 0.34, 0.44, "MP_mat_ps_konsol", pos=(0, 1.04, 0.04), rot=(-0.35, 0, 0))
-    b.box(0.98, 0.56, 0.14, "MP_mat_baja", pos=(0, 1.54, -0.06))
-    b.plane(0.9, 0.48, "MP_mat_ps_layar", pos=(0, 1.54, 0.015))
-    b.box(0.98, 0.16, 0.15, "MP_mat_ps_header", pos=(0, 1.9, -0.06))
+        b.box(0.03, 1.12, 0.54, "MP_mat_teal", pos=(sx, 0.62, 0), bevel=0.006)
+    # panel bawah (SIDU) + bibir baki kertas
+    b.panel(0.82, 0.58, 0.02, "MP_mat_ps_bawah", WHITE, pos=(0, 0.36, 0.285))
+    b.box(0.5, 0.012, 0.06, BLK, pos=(0, 0.14, 0.325), bevel=0.003, seg=1)
+    b.box(0.52, 0.03, 0.012, BLK, pos=(0, 0.13, 0.349), bevel=0.003, seg=1)
+    # konsol miring + panel petunjuk di muka depannya
+    cm = t_mat((0, 1.04, 0.04), (-0.35, 0, 0))
+    b.box(0.84, 0.34, 0.44, "MP_mat_ps_konsol", parent=cm, bevel=0.008)
+    b.panel(0.8, 0.3, 0.004, "MP_mat_ps_panel", "MP_mat_ps_konsol", pos=(0, 0, 0.222), parent=cm)
+    # monitor: rumah, bezel hitam, layar menyala
+    b.box(0.98, 0.56, 0.14, STEEL, pos=(0, 1.54, -0.06), bevel=0.012)
+    b.box(0.95, 0.53, 0.012, BLK, pos=(0, 1.54, 0.016), bevel=0.004, seg=1)
+    b.panel(0.9, 0.48, 0.002, "MP_mat_ps_layar", BLK, pos=(0, 1.54, 0.0225))
+    # header PRINTING STATION
+    b.box(0.98, 0.16, 0.15, "MP_mat_ps_rumah_gelap", pos=(0, 1.9, -0.06), bevel=0.006)
+    b.panel(0.96, 0.14, 0.002, "MP_mat_ps_header", "MP_mat_ps_rumah_gelap", pos=(0, 1.9, 0.016))
     return b.to_mesh(mats)
 
 
 # ---------------------------------------------------------------------------
 # 4. Papan biru berdiri (props.js buildBlueRuleSign)
+#    Papan dua sisi (tulisan di depan dan belakang), tepi cokelat seperti
+#    border tekstur, braket ke tiang, kaki dengan bantalan karet.
 # ---------------------------------------------------------------------------
 def build_blue_sign(mats):
-    b = MeshBuilder("MP_mesh_papan_biru")
+    b = MeshBuilder("MP_mesh_papan_biru", seed=404)
+    BLK = "MP_mat_hitam"
     sw, sh, leg_h = 0.92, 0.72, 1.1
+    pad = 0.006
     for lx in (-sw / 2 - 0.025, sw / 2 + 0.025):
-        b.box(0.04, leg_h, 0.04, "MP_mat_hitam", pos=(lx, leg_h / 2, 0))
-        b.box(0.05, 0.03, 0.34, "MP_mat_hitam", pos=(lx, 0.015, 0))
-    b.box(sw, sh, 0.035, "MP_mat_papan_biru", pos=(0, 0.72, 0))
+        b.box(0.04, leg_h - pad, 0.04, BLK, pos=(lx, pad + (leg_h - pad) / 2, 0), bevel=0.004, seg=1)
+        b.box(0.044, 0.008, 0.044, "MP_mat_karet_hitam", pos=(lx, leg_h + 0.004, 0), bevel=0.003, seg=1)
+        b.box(0.05, 0.03, 0.34, BLK, pos=(lx, pad + 0.015, 0), bevel=0.004, seg=1)
+        for fz in (-0.15, 0.15):
+            b.box(0.05, pad, 0.04, "MP_mat_karet_hitam", pos=(lx, pad / 2, fz))
+        for by in (0.72 - 0.25, 0.72 + 0.25):  # braket papan ke tiang
+            bx = (sw / 2 + 0.0075) * (1 if lx > 0 else -1)
+            b.box(0.02, 0.05, 0.03, BLK, pos=(bx, by, 0), bevel=0.002, seg=1)
+    b.panel(sw, sh, 0.02, "MP_mat_papan_biru", "MP_mat_bingkai_coklat", "MP_mat_papan_biru",
+            pos=(0, 0.72, 0))
     return b.to_mesh(mats)
 
 
 # ---------------------------------------------------------------------------
 # 5. Papan PERHATIAN + alarm (props.js createProps bagian 4)
 # ---------------------------------------------------------------------------
-def build_perhatian_double(mats):
-    b = MeshBuilder("MP_mesh_papan_perhatian_ganda")
-    b.box(1.15, 0.72, 0.02, "MP_mat_perhatian_atas", pos=(0, 0.38, 0))
-    b.box(1.15, 0.72, 0.02, "MP_mat_perhatian_bawah", pos=(0, -0.38, 0))
+# Drum tangga sesungguhnya di building.js buildStaircase (bukan curvedDrumRadius
+# 1,85 di layoutSpec): pusat (12,75, 1,5), r 1,68. Papan #1 dilengkungkan
+# mengikuti drum ini supaya jarak ke dinding seragam (sekitar 1,9 cm).
+DRUM_BUILDING = (12.75, 1.5, 1.68)
+
+
+def _screws(b, w, h, t, bend_r=None, y0=0.0, inset=0.03):
+    """Kepala sekrup di empat sudut muka depan pelat (ikut lengkungan bila ada)."""
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            x, y = sx * (w / 2 - inset), y0 + sy * (h / 2 - inset)
+            z = t / 2 + 0.0015
+            ry = 0.0
+            if bend_r:
+                phi = x / bend_r
+                r = bend_r + z
+                x, z, ry = r * math.sin(phi), r * math.cos(phi) - bend_r, phi
+            b.cylinder(0.007, 0.007, 0.003, "MP_mat_baja", seg=10,
+                       parent=t_mat((x, y, z), (0, ry, 0)) @ t_mat((0, 0, 0), (math.pi / 2, 0, 0)))
+
+
+def build_perhatian_double(mats, bend_r=None):
+    b = MeshBuilder("MP_mesh_papan_perhatian_ganda", seed=505)
+    w, h, t = 1.15, 0.72, 0.02
+    for y, mat in ((0.38, "MP_mat_perhatian_atas"), (-0.38, "MP_mat_perhatian_bawah")):
+        b.panel(w, h, t, mat, "MP_mat_perhatian_tepi", segs=24, bend_r=bend_r, pos=(0, y, 0))
+        _screws(b, w, h, t, bend_r, y0=y)
     return b.to_mesh(mats)
 
 
 def build_perhatian_single(mats):
-    b = MeshBuilder("MP_mesh_papan_perhatian_tunggal")
-    b.box(1.05, 0.68, 0.02, "MP_mat_perhatian_bawah")
+    b = MeshBuilder("MP_mesh_papan_perhatian_tunggal", seed=506)
+    w, h, t = 1.05, 0.68, 0.02
+    b.panel(w, h, t, "MP_mat_perhatian_bawah", "MP_mat_perhatian_tepi")
+    _screws(b, w, h, t)
     return b.to_mesh(mats)
 
 
-# offset lokal (Three) dari pusat papan PERHATIAN #1
+# offset lokal (Three) dari pusat papan PERHATIAN #1 (props.js)
 ALARM_BEL_OFFSET = (0.75, 0.45, 0.03)
 ALARM_CALLPOINT_OFFSET = (0.75, -0.25, 0.025)
 
 
 def build_alarm_bell(mats):
-    b = MeshBuilder("MP_mesh_alarm_bel")
-    b.cylinder(0.055, 0.055, 0.05, "MP_mat_alarm_merah", seg=16, rot=(math.pi / 2, 0, 0))
+    """Bel alarm; muka belakang di z = 0 (menempel dinding)."""
+    b = MeshBuilder("MP_mesh_alarm_bel", seed=607)
+    R = "MP_mat_alarm_merah"
+    b.cylinder(0.04, 0.042, 0.018, R, seg=20, pos=(0, 0, 0.009), rot=(math.pi / 2, 0, 0))
+    b.sphere(0.055, R, seg=24, rings=12, pos=(0, 0, 0.02), scale=(1, 1, 0.5))
+    b.cylinder(0.006, 0.006, 0.012, "MP_mat_baja", seg=10, pos=(0, 0, 0.05), rot=(math.pi / 2, 0, 0))
+    b.box(0.016, 0.03, 0.02, "MP_mat_hitam", pos=(0, -0.058, 0.012), bevel=0.002, seg=1)
     return b.to_mesh(mats)
 
 
 def build_alarm_callpoint(mats):
-    b = MeshBuilder("MP_mesh_alarm_callpoint")
-    b.box(0.1, 0.1, 0.045, "MP_mat_alarm_merah")
+    """Call point (manual alarm), muka belakang di z = 0."""
+    b = MeshBuilder("MP_mesh_alarm_callpoint", seed=608)
+    b.box(0.1, 0.1, 0.045, "MP_mat_alarm_merah", pos=(0, 0, 0.0225), bevel=0.005)
+    b.panel(0.06, 0.06, 0.002, "MP_mat_putih_polos", "MP_mat_putih_polos", pos=(0, 0.004, 0.046))
+    b.box(0.03, 0.006, 0.004, "MP_mat_hitam", pos=(0, -0.038, 0.046))
     return b.to_mesh(mats)
+
+
+def drum_radius_at(sign_pos):
+    dx, dz, _ = DRUM_BUILDING
+    return math.hypot(sign_pos[0] - dx, sign_pos[2] - dz)
+
+
+def drum_mount(sign_pos, sign_rot_y, offset):
+    """Letakkan perangkat kecil di permukaan drum pada sudut yang sama dengan
+    offset tangensial props.js. Mengembalikan (posisi Three, rotY)."""
+    r = DRUM_BUILDING[2]
+    sx, sy, sz = sign_pos
+    r0 = drum_radius_at(sign_pos)
+    phi = offset[0] / r0
+    rr = r + 0.002
+    lx, lz = rr * math.sin(phi), rr * math.cos(phi) - r0   # ruang lokal papan
+    c, s = math.cos(sign_rot_y), math.sin(sign_rot_y)
+    wx = sx + lx * c + lz * s
+    wz = sz - lx * s + lz * c
+    return (wx, sy + offset[1], wz), sign_rot_y + phi
 
 
 # ---------------------------------------------------------------------------
 # 6. Lemari display dinding (props.js createProps bagian 2)
-#    Kode asli: kotak putih pejal; di sini dibuat sebagai rangka berongga
-#    supaya kaca dan papan kayu belakang terlihat.
+#    Kode asli: kotak putih pejal. Di sini rangka berongga, papan belakang
+#    kayu lapis, dua kaca geser berbingkai aluminium, rak kaca, dan lampu
+#    neon dengan tutup ujung. Ukuran luar tetap w x h x d dari spec.
 # ---------------------------------------------------------------------------
 def build_display_cabinet(c, mats):
     w, h, d = c["w"], c["h"], c["d"]
     t = 0.03
-    b = MeshBuilder("MP_mesh_lemari_display")
-    W = "MP_mat_kabinet_putih"
-    b.box(w, t, d, W, pos=(0, h / 2 - t / 2, 0))
-    b.box(w, t, d, W, pos=(0, -h / 2 + t / 2, 0))
-    b.box(t, h - 2 * t, d, W, pos=(-w / 2 + t / 2, 0, 0))
-    b.box(t, h - 2 * t, d, W, pos=(w / 2 - t / 2, 0, 0))
-    b.box(w, h, 0.012, W, pos=(0, 0, -d / 2 + 0.006))
-    b.box(w - 0.1, h - 0.1, 0.04, "MP_mat_kayu_terang", pos=(0, 0, -d / 2 + 0.04))
-    b.box(w - 0.1, h - 0.1, 0.015, "MP_mat_lemari_glass", pos=(0, 0, d / 2 - 0.01))
-    b.cylinder(0.015, 0.015, w - 0.4, "MP_mat_lampu_neon", seg=8,
-               pos=(0, -h * 0.28, 0.02), rot=(0, 0, math.pi / 2))
+    b = MeshBuilder("MP_mesh_lemari_display", seed=707)
+    W, AL, GL = "MP_mat_kabinet_putih", "MP_mat_baja", "MP_mat_lemari_glass"
+    b.box(w, t, d, W, pos=(0, h / 2 - t / 2, 0), bevel=0.004)
+    b.box(w, t, d, W, pos=(0, -h / 2 + t / 2, 0), bevel=0.004)
+    b.box(t, h - 2 * t, d, W, pos=(-w / 2 + t / 2, 0, 0), bevel=0.003)
+    b.box(t, h - 2 * t, d, W, pos=(w / 2 - t / 2, 0, 0), bevel=0.003)
+    b.box(w - 2 * t, h - 2 * t, 0.012, W, pos=(0, 0, -d / 2 + 0.006))
+    b.box(w - 0.1, h - 0.1, 0.012, "MP_mat_kayu_terang", pos=(0, 0, -d / 2 + 0.018), bevel=0.002, seg=1)
+    # rel aluminium atas/bawah dan dua kaca geser
+    for y in (h / 2 - t - 0.008, -h / 2 + t + 0.008):
+        b.box(w - 2 * t, 0.016, 0.03, AL, pos=(0, y, d / 2 - 0.02), bevel=0.002, seg=1)
+    pane_w = (w - 2 * t) / 2 + 0.04
+    pane_h = h - 2 * t - 0.03
+    for px, pz in ((-(w - 2 * t) / 4 + 0.02, d / 2 - 0.012),
+                   ((w - 2 * t) / 4 - 0.02, d / 2 - 0.028)):
+        b.box(pane_w - 0.024, pane_h - 0.024, 0.005, GL, pos=(px, 0, pz))
+        for sx in (-1, 1):
+            b.box(0.012, pane_h, 0.01, AL, pos=(px + sx * (pane_w / 2 - 0.006), 0, pz), bevel=0.002, seg=1)
+        for sy in (-1, 1):
+            b.box(pane_w, 0.012, 0.01, AL, pos=(px, sy * (pane_h / 2 - 0.006), pz), bevel=0.002, seg=1)
+    # rak kaca di tengah
+    b.box(w - 2 * t - 0.01, 0.006, d - 0.09, GL, pos=(0, 0.02, -0.02))
+    # lampu neon + tutup ujung
+    tube_l = w - 0.4
+    b.cylinder(0.015, 0.015, tube_l, "MP_mat_lampu_neon", seg=10, pos=(0, -h * 0.28, 0.02),
+               rot=(0, 0, math.pi / 2))
+    for sx in (-1, 1):
+        b.box(0.03, 0.04, 0.04, W, pos=(sx * (tube_l / 2 + 0.015), -h * 0.28, 0.02), bevel=0.003, seg=1)
     return b.to_mesh(mats)
 
 
