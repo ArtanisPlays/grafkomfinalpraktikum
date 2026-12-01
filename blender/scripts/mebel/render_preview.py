@@ -1,6 +1,9 @@
 """Tangkapan layar ala viewport (Workbench) dari mebel-properti.blend.
 
-    "D:/Blender/blender.exe" -b blender/mebel-properti.blend --python blender/scripts/mebel/render_preview.py -- <folder_output> [prefix]
+    "D:/Blender/blender.exe" -b blender/mebel-properti.blend --python blender/scripts/mebel/render_preview.py -- <folder_output> [prefix] [grup] [engine]
+
+grup   : blockout (default) | meja | printing | tanaman | kucing | semua
+engine : workbench (default, seperti viewport solid) | eevee (material + tekstur)
 
 Lantai bantu, garis drum tangga, dan kamera hanya dibuat sementara
 (file .blend tidak disimpan ulang). Juga mencetak Z terendah tiap objek.
@@ -16,6 +19,8 @@ from mathutils import Vector
 args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 OUT = args[0] if args else os.path.join(os.path.dirname(bpy.data.filepath), "preview")
 PREFIX = args[1] if len(args) > 1 else "mp"
+GROUP = args[2] if len(args) > 2 else "blockout"
+ENGINE = args[3] if len(args) > 3 else "workbench"
 os.makedirs(OUT, exist_ok=True)
 sc = bpy.context.scene
 
@@ -59,6 +64,24 @@ sc.render.film_transparent = False
 sc.world = bpy.data.worlds.new("tmp_world") if sc.world is None else sc.world
 sc.world.color = (0.18, 0.19, 0.21)
 
+if ENGINE == "eevee":
+    # Lampu sementara: matahari sore dari barat daya + langit abu terang
+    sc.render.engine = "BLENDER_EEVEE"
+    sc.world.use_nodes = True
+    bg = sc.world.node_tree.nodes.get("Background")
+    bg.inputs["Color"].default_value = (0.55, 0.58, 0.62, 1)
+    bg.inputs["Strength"].default_value = 0.9
+    sun = bpy.data.objects.new("tmp_sun", bpy.data.lights.new("tmp_sun", "SUN"))
+    sun.data.energy = 3.5
+    sun.data.angle = 0.08
+    sun.rotation_euler = (math.radians(50), 0, math.radians(-35))
+    sc.collection.objects.link(sun)
+    fm.use_nodes = True
+    fm.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (0.42, 0.42, 0.4, 1)
+    fm.node_tree.nodes["Principled BSDF"].inputs["Roughness"].default_value = 0.35
+    drum.hide_render = True
+    sc.view_settings.view_transform = "AgX"
+
 
 def shoot(name, loc, target, lens=28):
     cam_data = bpy.data.cameras.new(name)
@@ -75,8 +98,24 @@ def shoot(name, loc, target, lens=28):
 
 
 # Blender Y = -z Three: hall lesehan (z positif) ada di Y negatif.
-shoot("01_overview", (0.5, -16.0, 11.0), (0.5, -1.0, 0.0), lens=24)
-shoot("02_lesehan_kantin", (-4.0, -9.5, 3.2), (-4.0, -1.5, 0.3), lens=26)
-shoot("03_printing_tanaman", (4.5, 1.0, 1.9), (3.6, 3.9, 1.0), lens=24)
-shoot("04_tangga_perhatian", (8.6, -3.5, 1.9), (11.2, -2.2, 1.6), lens=28)
-shoot("05_kucing", (4.95, -0.82, 0.42), (5.5, -0.1, 0.1), lens=45)
+SHOTS = {
+    "blockout": [
+        ("01_overview", (0.5, -16.0, 11.0), (0.5, -1.0, 0.0), 24),
+        ("02_lesehan_kantin", (-4.0, -9.5, 3.2), (-4.0, -1.5, 0.3), 26),
+        ("03_printing_tanaman", (4.5, 1.0, 1.9), (3.6, 3.9, 1.0), 24),
+        ("04_tangga_perhatian", (8.6, -3.5, 1.9), (11.2, -2.2, 1.6), 28),
+        ("05_kucing", (4.95, -0.82, 0.42), (5.5, -0.1, 0.1), 45),
+    ],
+    "meja": [
+        ("meja_01_kantin", (-5.6, -1.9, 1.45), (-3.5, 0.35, 0.45), 30),
+        ("meja_02_kantin_detail", (-9.35, -1.35, 0.75), (-8.45, -0.1, 0.33), 34),
+        ("meja_03_lesehan", (-3.6, -3.75, 1.25), (-2.8, -2.2, 0.25), 32),
+        ("meja_04_lesehan_detail", (-2.25, -2.85, 0.55), (-2.15, -2.35, 0.3), 45),
+        ("meja_05_miring", (-4.3, -6.6, 0.9), (-5.5, -5.0, 0.35), 30),
+        ("meja_06_miring_belakang", (-6.2, -3.6, 0.95), (-5.5, -5.0, 0.4), 30),
+    ],
+}
+SHOTS["semua"] = [s for k in SHOTS for s in SHOTS[k]]
+
+for name, loc, target, lens in SHOTS[GROUP]:
+    shoot(name, loc, target, lens)

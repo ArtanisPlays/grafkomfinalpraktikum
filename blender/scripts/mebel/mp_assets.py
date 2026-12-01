@@ -24,35 +24,53 @@ WOOD = "MP_mat_kayu_gelap"
 # ---------------------------------------------------------------------------
 # 1. Meja kantin + 2 bangku (furniture.js createCanteenBenchTable)
 # ---------------------------------------------------------------------------
-def build_canteen_table(spec, mats):
-    L, W, H = spec["length"], spec["width"], spec["height"]
-    b = MeshBuilder("MP_mesh_meja_kantin")
-    top_t, apron_h = 0.04, 0.045
+RUBBER = "MP_mat_karet_hitam"
 
-    b.box(L, top_t, W, TOP_WHITE, pos=(0, H - top_t / 2, 0))
+
+def build_canteen_table(spec, mats):
+    """Ukuran utama sama dengan furniture.js. Tambahan detail tahap 3:
+    bevel tepi, sumbat kaki karet, dua rel bawah dudukan bangku, dan
+    sedikit ketidakrataan posisi papan bangku."""
+    L, W, H = spec["length"], spec["width"], spec["height"]
+    b = MeshBuilder("MP_mesh_meja_kantin", seed=11)
+    top_t, apron_h = 0.04, 0.045
+    tube, cap_h = 0.04, 0.012
+
+    b.box(L, top_t, W, TOP_WHITE, pos=(0, H - top_t / 2, 0), bevel=0.006)
     for zs in (-1, 1):
         b.box(L - 0.08, apron_h, 0.03, FRAME_WHITE,
-              pos=(0, H - top_t - apron_h / 2, zs * (W / 2 - 0.05)))
+              pos=(0, H - top_t - apron_h / 2, zs * (W / 2 - 0.05)), bevel=0.003, seg=1)
 
-    leg_h = H - top_t
+    leg_h = H - top_t - cap_h
     span_z = W - 0.1
     xs = (-L / 2 + 0.14, 0.0, L / 2 - 0.14)
     for lx in xs:
         for zs in (-1, 1):
-            b.box(0.04, leg_h, 0.04, FRAME_WHITE, pos=(lx, leg_h / 2, zs * (span_z / 2 - 0.02)))
-        b.box(0.04, 0.035, span_z, FRAME_WHITE, pos=(lx, 0.12, 0))
-    b.box(L - 0.28, 0.035, 0.035, FRAME_WHITE, pos=(0, 0.12, 0))
+            lz = zs * (span_z / 2 - 0.02)
+            b.box(tube, leg_h, tube, FRAME_WHITE, pos=(lx, cap_h + leg_h / 2, lz), bevel=0.004, seg=1)
+            b.box(tube + 0.006, cap_h, tube + 0.006, RUBBER, pos=(lx, cap_h / 2, lz), bevel=0.003, seg=1)
+        b.box(0.04, 0.035, span_z - tube, FRAME_WHITE, pos=(lx, 0.12, 0), bevel=0.003, seg=1)
+    b.box(L - 0.28, 0.035, 0.035, FRAME_WHITE, pos=(0, 0.12, 0), bevel=0.003, seg=1)
 
     bench_len, bench_w, bench_h, seat_t = L - 0.14, 0.28, 0.44, 0.035
+    btube = 0.035
     off = W / 2 + 0.24
     for zs in (-1, 1):
         bz = zs * off
-        b.box(bench_len, seat_t, bench_w, WOOD, pos=(0, bench_h - seat_t / 2, bz))
+        b.box(bench_len + b.jitter(0.004), seat_t, bench_w, WOOD,
+              pos=(b.jitter(0.004), bench_h - seat_t / 2, bz + b.jitter(0.004)),
+              rot=(b.jitter(0.004), b.jitter(0.003), 0), bevel=0.008)
+        for inner in (-1, 1):  # rel memanjang di bawah dudukan
+            b.box(bench_len - 0.12, 0.025, 0.025, FRAME_WHITE,
+                  pos=(0, bench_h - seat_t - 0.0125, bz + inner * (bench_w / 2 - 0.04)), bevel=0.003, seg=1)
+        bl_h = bench_h - seat_t - cap_h - 0.025
         for lx in xs:
             for inner in (-1, 1):
-                b.box(0.035, bench_h - seat_t, 0.035, FRAME_WHITE,
-                      pos=(lx, (bench_h - seat_t) / 2, bz + inner * (bench_w / 2 - 0.04)))
-            b.box(0.035, 0.03, bench_w - 0.06, FRAME_WHITE, pos=(lx, 0.12, bz))
+                bzz = bz + inner * (bench_w / 2 - 0.04)
+                b.box(btube, bl_h, btube, FRAME_WHITE,
+                      pos=(lx, cap_h + bl_h / 2, bzz), bevel=0.0035, seg=1)
+                b.box(btube + 0.006, cap_h, btube + 0.006, RUBBER, pos=(lx, cap_h / 2, bzz), bevel=0.003, seg=1)
+            b.box(0.035, 0.03, bench_w - 0.06 - btube, FRAME_WHITE, pos=(lx, 0.12, bz), bevel=0.003, seg=1)
     return b.to_mesh(mats)
 
 
@@ -82,31 +100,38 @@ def tilt_lift_from_mesh(mesh, lean):
 def build_lesehan_table(w, d, mats, variant="A"):
     p = LESEHAN
     h, top_t, apron_h, leg, inset = p["height"], p["top_t"], p["apron_h"], p["leg"], p["inset"]
-    b = MeshBuilder(f"MP_mesh_meja_lesehan_{variant}")
-
-    # Varian B: celah papan sedikit berbeda (detail lain menyusul di tahap 3)
+    # Varian A/B: seed berbeda (posisi tekstur, ketidakrataan papan, putaran kaki)
+    # dan celah papan sedikit berbeda.
+    b = MeshBuilder(f"MP_mesh_meja_lesehan_{variant}", seed=101 if variant == "A" else 202)
     gap = 0.007 if variant == "A" else 0.0085
     n = 4
     plank_d = (d - gap * (n - 1)) / n
     for i in range(n):
-        pz = -d / 2 + plank_d / 2 + i * (plank_d + gap)
-        b.box(w, top_t, plank_d, WOOD, pos=(0, h - top_t / 2, pz))
+        pz = -d / 2 + plank_d / 2 + i * (plank_d + gap) + b.jitter(0.0015)
+        t = top_t + b.jitter(0.0008)
+        b.box(w + b.jitter(0.004), t, plank_d + b.jitter(0.001), WOOD,
+              pos=(b.jitter(0.003), h - t / 2 + b.jitter(0.0006), pz),
+              rot=(b.jitter(0.004), b.jitter(0.002), b.jitter(0.0015)), bevel=0.004)
 
     apron_y = h - top_t - apron_h / 2
     for zs in (-1, 1):
-        b.box(w - inset * 2, apron_h, 0.028, WOOD, pos=(0, apron_y, zs * (d / 2 - inset - 0.014)))
+        b.box(w - inset * 2, apron_h, 0.028, WOOD,
+              pos=(0, apron_y, zs * (d / 2 - inset - 0.014)), bevel=0.003)
     for xs in (-1, 1):
-        b.box(0.028, apron_h, d - inset * 2, WOOD, pos=(xs * (w / 2 - inset - 0.014), apron_y, 0))
+        b.box(0.028, apron_h, d - inset * 2 - 0.056, WOOD,
+              pos=(xs * (w / 2 - inset - 0.014), apron_y, 0), bevel=0.003)
 
     for bx in (-w * 0.18, w * 0.18):
-        b.box(0.04, 0.035, d - inset * 2 - 0.04, WOOD, pos=(bx, h - top_t - 0.018, 0))
+        b.box(0.04, 0.035, d - inset * 2 - 0.04, WOOD,
+              pos=(bx + b.jitter(0.01), h - top_t - 0.018, 0), bevel=0.003)
 
     leg_h = h - top_t
     lx = w / 2 - inset - leg / 2
     lz = d / 2 - inset - leg / 2
     for xs in (-1, 1):
         for zs in (-1, 1):
-            b.box(leg, leg_h, leg, WOOD, pos=(xs * lx, leg_h / 2, zs * lz))
+            b.box(leg, leg_h, leg, WOOD, pos=(xs * lx, leg_h / 2, zs * lz),
+                  rot=(0, b.jitter(0.03), 0), bevel=0.006)
     return b.to_mesh(mats)
 
 

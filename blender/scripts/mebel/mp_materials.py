@@ -20,9 +20,10 @@ def hex_rgba(h, alpha=1.0):
 # nama: (warna, roughness, metallic, opsi)
 MATERIALS = {
     # mebel
-    "MP_mat_kayu_gelap": (0x5a3a26, 0.70, 0.0, {}),
-    "MP_mat_laminasi_putih": (0xE9ECEF, 0.36, 0.0, {}),
-    "MP_mat_baja_putih": (0xE4E6E3, 0.45, 0.35, {}),
+    "MP_mat_kayu_gelap": (0xFFFFFF, 0.62, 0.0, {}),  # warna dari tekstur
+    "MP_mat_laminasi_putih": (0xFFFFFF, 0.36, 0.0, {}),  # warna dari tekstur
+    "MP_mat_baja_putih": (0xFFFFFF, 0.48, 0.25, {}),  # warna dari tekstur
+    "MP_mat_karet_hitam": (0x1A1A1A, 0.85, 0.0, {}),
     # printing station
     "MP_mat_kabinet_putih": (0xECEEEA, 0.50, 0.10, {}),
     "MP_mat_teal": (0x38A3B8, 0.42, 0.10, {}),
@@ -66,7 +67,41 @@ MATERIALS = {
 }
 
 
+# Ukuran satu tile tekstur dalam meter (U, V) untuk proyeksi UV metrik di
+# MeshBuilder. U mengikuti sumbu terpanjang tiap balok (arah serat kayu).
+TILE = {
+    "MP_mat_kayu_gelap": (2.0, 0.5),
+    "MP_mat_laminasi_putih": (1.2, 1.2),
+    "MP_mat_baja_putih": (0.4, 0.4),
+}
+
+# material -> (fungsi generator di mp_textures, kekuatan normal map)
+TEXTURED = {
+    "MP_mat_kayu_gelap": ("wood_dark", 0.4),
+    "MP_mat_laminasi_putih": ("laminate_white", 0.25),
+    "MP_mat_baja_putih": ("painted_steel_white", 0.5),
+}
+
+
+def _hook_textures(mat, col_img, nrm_img, strength):
+    nt = mat.node_tree
+    bsdf = nt.nodes["Principled BSDF"]
+    tc = nt.nodes.new("ShaderNodeTexImage")
+    tc.image = col_img
+    tc.location = (-600, 300)
+    nt.links.new(tc.outputs["Color"], bsdf.inputs["Base Color"])
+    tn = nt.nodes.new("ShaderNodeTexImage")
+    tn.image = nrm_img
+    tn.location = (-600, -100)
+    nm = nt.nodes.new("ShaderNodeNormalMap")
+    nm.inputs["Strength"].default_value = strength
+    nm.location = (-300, -100)
+    nt.links.new(tn.outputs["Color"], nm.inputs["Color"])
+    nt.links.new(nm.outputs["Normal"], bsdf.inputs["Normal"])
+
+
 def build_materials():
+    import mp_textures
     mats = {}
     for name, (color, rough, metal, opt) in MATERIALS.items():
         mat = bpy.data.materials.new(name)
@@ -85,5 +120,9 @@ def build_materials():
             bsdf.inputs["Emission Color"].default_value = hex_rgba(ecol)
             bsdf.inputs["Emission Strength"].default_value = strength
         mat.diffuse_color = hex_rgba(color, alpha)  # warna viewport solid
+        if name in TEXTURED:
+            fn, strength = TEXTURED[name]
+            col_img, nrm_img = getattr(mp_textures, fn)()
+            _hook_textures(mat, col_img, nrm_img, strength)
         mats[name] = mat
     return mats

@@ -84,13 +84,45 @@ def three_to_blender_loc(x, y, z):
 # Builder mesh: mengumpulkan primitif (dalam ruang Three) ke satu bmesh
 # ---------------------------------------------------------------------------
 class MeshBuilder:
-    """Kumpulkan primitif per material ke satu mesh (Ctrl+J di dalam aset)."""
+    """Kumpulkan primitif per material ke satu mesh (Ctrl+J di dalam aset).
 
-    def __init__(self, name):
+    Normal: wajah "flat" memakai normal wajahnya sendiri, wajah "smooth"
+    (sisi silinder, bola, dan permukaan bevel) dirata-rata per verteks hanya
+    dengan wajah smooth lain. Hasilnya setara "harden normals": bidang besar
+    tetap rata, tepi bevel tampak membulat.
+    """
+
+    def __init__(self, name, seed=0):
+        import random
+        from mp_materials import TILE
         self.name = name
         self.bm = bmesh.new()
         self.uv = self.bm.loops.layers.uv.new("UVMap")
         self.mat_names = []
+        self.rng = random.Random(seed)
+        self.tile = TILE
+
+    def jitter(self, amount):
+        """Angka acak kecil (deterministik per seed) untuk variasi."""
+        return self.rng.uniform(-amount, amount)
+
+    def _metric_uv(self, tmp, dims, mat):
+        """Proyeksi kotak metrik; U mengikuti sumbu terpanjang (arah serat)."""
+        tu, tv = self.tile.get(mat, (1.0, 1.0))
+        ou, ov = self.rng.random(), self.rng.random()
+        uv = tmp.loops.layers.uv.active or tmp.loops.layers.uv.new("UVMap")
+        g = max(range(3), key=lambda i: dims[i])
+        for f in tmp.faces:
+            n = f.normal
+            a = max(range(3), key=lambda i: abs(n[i]))
+            if a != g:
+                ua, va = g, 3 - a - g
+            else:
+                rest = sorted((i for i in range(3) if i != a), key=lambda i: -dims[i])
+                ua, va = rest
+            for l in f.loops:
+                co = l.vert.co
+                l[uv].uv = (co[ua] / tu + ou, co[va] / tv + ov)
 
     def _mat_index(self, mat):
         if mat not in self.mat_names:
@@ -122,11 +154,24 @@ class MeshBuilder:
 
     # -- primitif (semua ukuran mengikuti konvensi Three.js) ---------------
     def box(self, w, h, d, mat, pos=(0, 0, 0), rot=(0, 0, 0), parent=None,
-            scale=(1, 1, 1)):
+            scale=(1, 1, 1), bevel=0.0, seg=2, uv="metric"):
         tmp = bmesh.new()
         bmesh.ops.create_cube(tmp, size=1.0, calc_uvs=True)
         for v in tmp.verts:
             v.co = Vector((v.co.x * w, v.co.y * h, v.co.z * d))
+        for f in tmp.faces:
+            f.smooth = False
+        if bevel > 0:
+            bevel = min(bevel, 0.45 * min(w, h, d))
+            res = bmesh.ops.bevel(
+                tmp, geom=list(tmp.edges), offset=bevel, offset_type="OFFSET",
+                segments=seg, profile=0.5, affect="EDGES", clamp_overlap=True,
+            )
+            for f in res["faces"]:
+                f.smooth = True
+        tmp.normal_update()
+        if uv == "metric":
+            self._metric_uv(tmp, (w, h, d), mat)
         m = t_mat(pos, rot, scale)
         if parent is not None:
             m = parent @ m
@@ -178,9 +223,26 @@ class MeshBuilder:
 
     def to_mesh(self, materials):
         me = bpy.data.meshes.new(self.name)
-        self.bm.normal_update()
-        self.bm.to_mesh(me)
-        self.bm.free()
+        bm = self.bm
+        bm.normal_update()
+        # normal per loop (harden normals)
+        vsum = {}
+        for f in bm.faces:
+            if f.smooth:
+                wgt = f.normal * max(f.calc_area(), 1e-9)
+                for v in f.verts:
+                    vsum[v] = vsum.get(v, Vector()) + wgt
+        loop_normals = []
+        for f in bm.faces:
+            for l in f.loops:
+                if f.smooth and l.vert in vsum and vsum[l.vert].length > 1e-12:
+                    loop_normals.append(vsum[l.vert].normalized())
+                else:
+                    loop_normals.append(f.normal.copy())
+        bm.to_mesh(me)
+        bm.free()
+        me.shade_smooth()
+        me.normals_split_custom_set([tuple(n) for n in loop_normals])
         for name in self.mat_names:
             me.materials.append(materials[name])
         return me
