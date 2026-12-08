@@ -16,6 +16,7 @@ sys.path.insert(0, HERE)
 
 import bk_util as U  # noqa: E402
 import kd_detail  # noqa: E402
+import kd_pilah  # noqa: E402
 
 PREFIX = "KD"
 BLEND_PATH = os.path.join(U.REPO, "blender", "kedai.blend")
@@ -36,7 +37,9 @@ def build():
     dump = ARGS[ARGS.index("--dump") + 1] if "--dump" in ARGS else U.run_dump([PREFIX])
     man = U.load_dump(dump)
     imp = U.Importer(man, PREFIX, textured=TEXTURED)
-    static, dynamic = imp.collect()
+    keep, buang = kd_pilah.buat_saringan(man)
+    static, dynamic = imp.collect(keep)
+    U.log(f"mesh prosedural dibuang/dibangun ulang: {sum(buang.values())} dari {len(man['meshes'])}")
     imp.build_static(static)
     imp.build_dynamic(dynamic, dynamic_name)
     kd_detail.apply(imp, man["spec"])
