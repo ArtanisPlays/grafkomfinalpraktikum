@@ -262,7 +262,11 @@ MAT_NAMES = {
 class Importer:
     """Membuat material dan objek Blender dari dump untuk satu paket."""
 
-    def __init__(self, man, prefix, labels=default_label, mat_names=None, textured=True, bump_gain=6.0):
+    def __init__(self, man, prefix, labels=default_label, mat_names=None, textured=True, bump_gain=6.0,
+                 overrides=None):
+        """overrides: {nama_dasar_material: dict} untuk mengganti tekstur prosedural dengan
+        tekstur foto (lihat _override_material)."""
+        self.overrides = overrides or {}
         self.man = man
         self.prefix = prefix
         self.labels = labels                 # fungsi(path, mesh) -> label grup
@@ -311,6 +315,11 @@ class Importer:
             k += 1
         mat = bpy.data.materials.new(name)
         mat.use_nodes = True
+        ov = self.overrides.get(self.mat_base_name(m)) if self.textured else None
+        if ov:
+            self._override_material(mat, m, ov)
+            self.mats[mid] = mat
+            return mat
         nt = mat.node_tree
         bsdf = nt.nodes["Principled BSDF"]
         col = hex_lin(m["color"])
@@ -411,6 +420,53 @@ class Importer:
             mat.name = gname
         self.mats[mid] = mat
         return mat
+
+    def _override_material(self, mat, m, ov):
+        """Material bertekstur foto menggantikan kanvas prosedural.
+
+        ov: color, normal, roughness (path relatif root repo), metres (ukuran nyata satu
+        tekstur), opsional normal_strength, env_map_intensity. UV mesh sudah metrik
+        (mapUV[0] satuan UV per meter), jadi skala Mapping = 1 / (mapUV[0] * metres).
+        """
+        nt = mat.node_tree
+        bsdf = nt.nodes["Principled BSDF"]
+        per_m = abs(m["mapUV"][0]) if m.get("mapUV") else 1.0
+        scale = 1.0 / (per_m * ov["metres"])
+        tc = nt.nodes.new("ShaderNodeTexCoord")
+        tc.location = (-1150, 0)
+        mp = nt.nodes.new("ShaderNodeMapping")
+        mp.vector_type = "POINT"
+        mp.location = (-950, 0)
+        mp.inputs["Scale"].default_value = (scale, scale, 1.0)
+        nt.links.new(tc.outputs["UV"], mp.inputs["Vector"])
+
+        def tex(key, y, non_color):
+            img = bpy.data.images.load(os.path.join(REPO, ov[key]))
+            img.name = f"{self.prefix}_foto_{os.path.basename(os.path.dirname(ov[key]))}_{key}"
+            if non_color:
+                img.colorspace_settings.name = "Non-Color"
+            img.pack()
+            n = nt.nodes.new("ShaderNodeTexImage")
+            n.image = img
+            n.location = (-700, y)
+            nt.links.new(mp.outputs["Vector"], n.inputs["Vector"])
+            return n
+
+        nt.links.new(tex("color", 300, False).outputs["Color"], bsdf.inputs["Base Color"])
+        tr = tex("roughness", 0, True)
+        nt.links.new(tr.outputs["Color"], bsdf.inputs["Roughness"])
+        tn = tex("normal", -300, True)
+        nm = nt.nodes.new("ShaderNodeNormalMap")
+        nm.location = (-400, -300)
+        nm.inputs["Strength"].default_value = ov.get("normal_strength", 1.0)
+        nt.links.new(tn.outputs["Color"], nm.inputs["Color"])
+        nt.links.new(nm.outputs["Normal"], bsdf.inputs["Normal"])
+        bsdf.inputs["Metallic"].default_value = 0.0
+        mat.use_backface_culling = not m["doubleSided"]
+        mat.diffuse_color = (0.8, 0.8, 0.8, 1.0)
+        mat["three_name"] = m["name"] or m["hint"] or ""
+        mat["env_map_intensity"] = ov.get("env_map_intensity", m["envMapIntensity"])
+        mat["tekstur_foto"] = ov["color"]
 
     def _rel_mapping(self, nt, tex_node, uvm, m):
         """UV mesh sudah memakai transform peta warna. Bila peta lain (bump/roughness)
