@@ -15,6 +15,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "common"))
 sys.path.insert(0, HERE)
 
+import bk_textures  # noqa: E402
 import bk_util as U  # noqa: E402
 import wb_detail  # noqa: E402
 
@@ -26,18 +27,6 @@ ARGS = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 # Tekstur dari kanvas prosedural (materials.js, details.js, steelWing.js) ikut di-pack;
 # peta bump diubah menjadi normal map karena glTF tidak mengenal bump map.
 TEXTURED = True
-
-
-# Tekstur foto CC0 menggantikan kanvas prosedural (sumber: blender/tekstur/README.md)
-TEXTURE_OVERRIDES = {
-    "keramik_lantai": {
-        "color": "blender/tekstur/lantai_keramik_putih/warna.jpg",
-        "normal": "blender/tekstur/lantai_keramik_putih/normal_gl.jpg",
-        "roughness": "blender/tekstur/lantai_keramik_putih/kekasaran.jpg",
-        "metres": 2.0,             # 4 x 4 keramik 50 cm, nat di kelipatan 0,5 m seperti aslinya
-        "env_map_intensity": 0.55,
-    },
-}
 
 
 def dynamic_name(d):
@@ -54,7 +43,7 @@ def build():
     U.reset_scene()
     dump = ARGS[ARGS.index("--dump") + 1] if "--dump" in ARGS else U.run_dump([PREFIX])
     man = U.load_dump(dump)
-    imp = U.Importer(man, PREFIX, textured=TEXTURED, overrides=TEXTURE_OVERRIDES)
+    imp = U.Importer(man, PREFIX, textured=TEXTURED, overrides=bk_textures.overrides())
     static, dynamic = imp.collect()
     imp.build_static(static)
     imp.build_dynamic(dynamic, dynamic_name)
