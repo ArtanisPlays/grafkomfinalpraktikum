@@ -1,0 +1,9 @@
+{
+  "name": "grafkom-blender-dump",
+  "private": true,
+  "type": "module",
+  "description": "Alat ekspor geometri prosedural Three.js ke Blender (lihat README.md)",
+  "dependencies": {
+    "@napi-rs/canvas": "^0.1.80"
+  }
+}
