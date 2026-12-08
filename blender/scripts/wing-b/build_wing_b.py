@@ -16,6 +16,7 @@ sys.path.insert(0, os.path.join(HERE, "..", "common"))
 sys.path.insert(0, HERE)
 
 import bk_util as U  # noqa: E402
+import wb_detail  # noqa: E402
 
 PREFIX = "WB"
 BLEND_PATH = os.path.join(U.REPO, "blender", "wing-b.blend")
@@ -45,6 +46,7 @@ def build():
     static, dynamic = imp.collect()
     imp.build_static(static)
     imp.build_dynamic(dynamic, dynamic_name)
+    wb_detail.apply(imp, man["spec"])
 
     total = 0
     for col in sorted(imp.root.children, key=lambda c: c.name):
