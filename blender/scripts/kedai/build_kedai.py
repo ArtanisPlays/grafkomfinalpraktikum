@@ -21,8 +21,9 @@ BLEND_PATH = os.path.join(U.REPO, "blender", "kedai.blend")
 GLB_PATH = os.path.join(U.APP, "public", "models", "kedai.glb")
 ARGS = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 
-# Tahap 1: blockout tanpa tekstur (warna dasar = rata-rata tekstur asli).
-TEXTURED = False
+# Tekstur kanvas prosedural (spanduk booth, menu, label kemasan, noda) ikut di-pack;
+# peta bump diubah menjadi normal map karena glTF tidak mengenal bump map.
+TEXTURED = True
 
 
 def dynamic_name(d):
