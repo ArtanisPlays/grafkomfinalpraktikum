@@ -18,6 +18,7 @@ import { createFloorReflection } from "./scene/reflection.js";
 import { createPipeline, QUALITY_LEVELS, QUALITY_ORDER } from "./scene/pipeline.js";
 import { mergeStaticMeshes } from "./scene/optimize.js";
 import { updateAnimators } from "./scene/animation.js";
+import { loadBlenderModels, applyBlenderModels } from "./scene/models.js";
 
 const appEl = document.getElementById("app");
 const cameraBarEl = document.getElementById("camera-bar");
@@ -442,6 +443,9 @@ async function step(label) {
 }
 
 async function boot() {
+  // Model Blender dimuat paralel selama geometri prosedural dibangun
+  const blenderModels = loadBlenderModels();
+
   await step("Generating procedural textures");
   materials = createMaterials();
   materials.registerNightGlow = (material, day, night) => {
@@ -450,17 +454,30 @@ async function boot() {
   };
   materials.registerNightGlow(materials.lampEmissive, 0.04, 3.4);
 
+  const roots = {};
   await step("Raising the structure");
-  worldGroup.add(createBuilding(LAYOUT_SPEC, materials));
+  roots.building = createBuilding(LAYOUT_SPEC, materials);
+  worldGroup.add(roots.building);
 
   await step("Furnishing the hall and stalls");
-  worldGroup.add(createFurniture(LAYOUT_SPEC, materials));
-  worldGroup.add(createStalls(LAYOUT_SPEC, materials));
-  worldGroup.add(createProps(LAYOUT_SPEC, materials));
+  roots.furniture = createFurniture(LAYOUT_SPEC, materials);
+  roots.stalls = createStalls(LAYOUT_SPEC, materials);
+  roots.props = createProps(LAYOUT_SPEC, materials);
+  worldGroup.add(roots.furniture, roots.stalls, roots.props);
 
   await step("Adding wear, wiring and clutter");
-  worldGroup.add(createDetails(LAYOUT_SPEC, materials));
-  worldGroup.add(createStallClutter(LAYOUT_SPEC, materials));
+  roots.details = createDetails(LAYOUT_SPEC, materials);
+  roots.stallClutter = createStallClutter(LAYOUT_SPEC, materials);
+  worldGroup.add(roots.details, roots.stallClutter);
+
+  await step("Placing the Blender models");
+  const blenderStats = applyBlenderModels({
+    worldGroup,
+    roots,
+    spec: LAYOUT_SPEC,
+    gltfs: await blenderModels,
+    registerNightGlow: materials.registerNightGlow
+  });
 
   await step("Seating the students");
   worldGroup.add(createPeople(LAYOUT_SPEC, materials));
@@ -511,6 +528,7 @@ async function boot() {
     pipeline,
     materials,
     mergeStats,
+    blenderStats,
     goToPreset,
     setTime,
     setQuality: (level) => setQuality(level, { manual: true }),
