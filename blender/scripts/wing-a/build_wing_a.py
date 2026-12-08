@@ -15,6 +15,7 @@ sys.path.insert(0, os.path.join(HERE, "..", "common"))
 sys.path.insert(0, HERE)
 
 import bk_util as U  # noqa: E402
+import wa_detail  # noqa: E402
 
 PREFIX = "WA"
 BLEND_PATH = os.path.join(U.REPO, "blender", "wing-a.blend")
@@ -36,10 +37,11 @@ def build():
     static, dynamic = imp.collect()
     imp.build_static(static)
     imp.build_dynamic(dynamic, lambda d: DYNAMIC_NAMES.get(d["name"], f"{PREFIX}_{d['name']}"))
+    wa_detail.apply(imp, man["spec"])
 
     total = 0
     for col in sorted(imp.root.children, key=lambda c: c.name):
-        tris = sum(U.tri_count(o) for o in col.all_objects)
+        tris = sum(U.tri_count_eval(o) for o in col.all_objects)
         total += tris
         print(f"  {col.name:32s} {len(col.all_objects):4d} objek {tris:7d} segitiga")
     print(f"  {'TOTAL':32s} {len(imp.objects):4d} objek {total:7d} segitiga, {len(bpy.data.materials)} material")

@@ -375,6 +375,7 @@ class Importer:
             tr = nt.nodes.new("ShaderNodeTexImage")
             tr.image = self._image(m["roughnessMap"], non_color=True)
             tr.location = (-700, -50)
+            self._rel_mapping(nt, tr, m["roughnessUV"], m)
             sep = nt.nodes.new("ShaderNodeSeparateColor")
             sep.location = (-400, -50)
             nt.links.new(tr.outputs["Color"], sep.inputs[0])
@@ -385,6 +386,7 @@ class Importer:
             tn = nt.nodes.new("ShaderNodeTexImage")
             tn.image = img
             tn.location = (-700, -350)
+            self._rel_mapping(nt, tn, m["bumpUV"], m)
             nm = nt.nodes.new("ShaderNodeNormalMap")
             nm.location = (-400, -350)
             nt.links.new(tn.outputs["Color"], nm.inputs["Color"])
@@ -399,6 +401,28 @@ class Importer:
                 mat.surface_render_method = "BLENDED"
         self.mats[mid] = mat
         return mat
+
+    def _rel_mapping(self, nt, tex_node, uvm, m):
+        """UV mesh sudah memakai transform peta warna. Bila peta lain (bump/roughness)
+        punya repeat berbeda (mis. rusuk seng 19 cm vs warna 3,8 m), tambahkan node
+        Mapping relatif; glTF mengekspornya sebagai KHR_texture_transform."""
+        base = m["mapUV"]
+        if not uvm or not base or m["map"] is None:
+            return
+        A = np.array([[base[0], base[3], base[6]], [base[1], base[4], base[7]], [0, 0, 1]])
+        B = np.array([[uvm[0], uvm[3], uvm[6]], [uvm[1], uvm[4], uvm[7]], [0, 0, 1]])
+        R = B @ np.linalg.inv(A)
+        if np.allclose(R, np.eye(3), atol=1e-6):
+            return
+        tc = nt.nodes.new("ShaderNodeTexCoord")
+        tc.location = (tex_node.location.x - 450, tex_node.location.y)
+        mp = nt.nodes.new("ShaderNodeMapping")
+        mp.vector_type = "POINT"
+        mp.location = (tex_node.location.x - 250, tex_node.location.y)
+        mp.inputs["Location"].default_value = (float(R[0, 2]), float(R[1, 2]), 0.0)
+        mp.inputs["Scale"].default_value = (float(R[0, 0]), float(R[1, 1]), 1.0)
+        nt.links.new(tc.outputs["UV"], mp.inputs["Vector"])
+        nt.links.new(mp.outputs["Vector"], tex_node.inputs["Vector"])
 
     def _alpha_scaled(self, tid, opacity):
         key = (tid, "alpha", round(opacity, 3))
@@ -447,7 +471,7 @@ class Importer:
 
     def _arrays(self, parts, convert=True):
         """Gabungkan bagian mesh -> (verts, tris, loop_normals, loop_uvs, mat_ids)."""
-        V, T, LN, LUV, MI = [], [], [], [], []
+        V, T, LN, LUV, MI, R = [], [], [], [], [], []
         base = 0
         for (i, start, count) in parts:
             me = self.man["meshes"][i]
@@ -476,6 +500,7 @@ class Importer:
             LN.append(ln if ln is not None else np.zeros((tri.size, 3)))
             LUV.append(luv)
             MI.append(np.full(len(tri), gmat))
+            R.append((base, base + n))
             base += n
         if not V:
             return None
@@ -484,10 +509,13 @@ class Importer:
         if convert:
             V = t2b(V)
             LN = t2b(LN)
-        return V, np.concatenate(T), LN, np.concatenate(LUV), np.concatenate(MI)
+        return V, np.concatenate(T), LN, np.concatenate(LUV), np.concatenate(MI), R
 
     def make_mesh(self, name, arrays, weld=1e-5):
-        V, T, LN, LUV, MI = arrays
+        """Mesh dari array gabungan. Verteks kembar (seam UV/normal) dilas per
+        primitif asal saja, sehingga balok berbeda yang kebetulan bersentuhan
+        tidak tersambung."""
+        V, T, LN, LUV, MI, ranges = arrays
         mids = sorted(set(MI.tolist()))
         me = bpy.data.meshes.new(name)
         me.vertices.add(len(V))
@@ -512,7 +540,11 @@ class Importer:
         if weld:
             bm = bmesh.new()
             bm.from_mesh(me)
-            bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=weld)
+            bm.verts.ensure_lookup_table()
+            allv = bm.verts[:]
+            for a, b in ranges:
+                if b - a > 1:
+                    bmesh.ops.remove_doubles(bm, verts=allv[a:b], dist=weld)
             bm.to_mesh(me)
             bm.free()
         n = np.empty(len(me.loops) * 3, dtype=np.float32)
@@ -587,6 +619,49 @@ class Importer:
 
 
 # ---------------------------------------------------------------------------
+# Detail Blender
+# ---------------------------------------------------------------------------
+def add_bevel(ob, width=0.01, segments=2, angle_deg=40.0):
+    """Bevel hidup (modifier) di tepi tajam; diterapkan otomatis saat ekspor .glb.
+    Harden normals menjaga bidang besar tetap rata."""
+    if ob.type != "MESH":
+        return None
+    bm = bmesh.new()
+    bm.from_mesh(ob.data)
+    bmesh.ops.join_triangles(bm, faces=bm.faces, angle_face_threshold=math.radians(1.0),
+                             angle_shape_threshold=math.radians(180), cmp_uvs=True)
+    bm.to_mesh(ob.data)
+    bm.free()
+    mod = ob.modifiers.new("Bevel", "BEVEL")
+    mod.width = width
+    mod.segments = segments
+    mod.limit_method = "ANGLE"
+    mod.angle_limit = math.radians(angle_deg)
+    mod.harden_normals = True
+    mod.miter_outer = "MITER_ARC"
+    mod.use_clamp_overlap = True
+    return mod
+
+
+def find_material(prefix, base):
+    return bpy.data.materials.get(f"{prefix}_mat_{base}")
+
+
+def detail_object(importer, builder, name, label, materials=None):
+    """Ubah MeshBuilder (bk_mesh) menjadi objek detail di koleksi label."""
+    mats = materials or {}
+    for m in builder.mat_names:
+        if m not in mats:
+            mats[m] = bpy.data.materials[m]
+    me = builder.to_mesh(mats)
+    ob = bpy.data.objects.new(name, me)
+    importer.link(ob, label)
+    ob["bk_label"] = label
+    ob["detail_blender"] = True
+    return ob
+
+
+# ---------------------------------------------------------------------------
 # Scene, simpan, ekspor
 # ---------------------------------------------------------------------------
 def reset_scene():
@@ -601,6 +676,17 @@ def tri_count(obj):
     if obj.type != "MESH" or obj.data is None:
         return 0
     return sum(len(p.vertices) - 2 for p in obj.data.polygons)
+
+
+def tri_count_eval(obj):
+    """Jumlah segitiga setelah modifier (bevel) diterapkan."""
+    if obj.type != "MESH" or obj.data is None:
+        return 0
+    dg = bpy.context.evaluated_depsgraph_get()
+    me = obj.evaluated_get(dg).to_mesh()
+    n = sum(len(p.vertices) - 2 for p in me.polygons)
+    obj.evaluated_get(dg).to_mesh_clear()
+    return n
 
 
 def save_blend(path):
@@ -669,10 +755,13 @@ def _export_with_normals(path, prefix, by_mat, keep, export_col):
         for p in ob.data.polygons:
             p.material_index = 0
         created.append(ob)
+    seen = {}
     for parts in by_mat.values():
         for me, _ in parts:
-            if me.users == 0:
-                bpy.data.meshes.remove(me)
+            seen[me.name] = me
+    for me in seen.values():
+        if me.users == 0:
+            bpy.data.meshes.remove(me)
     bpy.ops.object.select_all(action="DESELECT")
     for ob in created:
         ob.select_set(True)
