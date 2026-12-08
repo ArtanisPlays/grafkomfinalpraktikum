@@ -241,6 +241,7 @@ MAT_NAMES = {
     "glassCup": "glass_gelas",
     "cupClear": "glass_cup",
     "jar": "glass_toples",
+    "plasticBag": "kantong_plastik",
     "clearTin": "glass_kaleng",
     "gallon": "glass_galon",
     "bluePlastic": "glass_galon_biru",
@@ -399,6 +400,15 @@ class Importer:
                 mat.surface_render_method = "DITHERED"
             else:
                 mat.surface_render_method = "BLENDED"
+        if mat.surface_render_method == "BLENDED" and "glass" not in mat.name                 and not bsdf.inputs["Alpha"].links:
+            # transparan seluruhnya (bukan stiker ber-alpha tekstur): konvensi proyek
+            # memberi kata "glass" agar didaftarkan ke aoHidden di Three
+            gname, k = base.replace("_mat_", "_mat_glass_", 1), 2
+            gbase = gname
+            while bpy.data.materials.get(gname):
+                gname = f"{gbase}_{k}"
+                k += 1
+            mat.name = gname
         self.mats[mid] = mat
         return mat
 

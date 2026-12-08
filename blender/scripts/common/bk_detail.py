@@ -14,7 +14,7 @@ import os
 import bmesh
 import bpy
 import numpy as np
-from mathutils import Vector
+from mathutils import Matrix, Vector
 
 import bk_util as U
 
@@ -157,6 +157,9 @@ def text_mesh(text, size, name, mat, depth=0.002, align="CENTER"):
     me = bpy.data.meshes.new_from_object(tmp.evaluated_get(dg))
     bpy.data.objects.remove(tmp)
     bpy.data.curves.remove(cu)
+    # kurva teks ada di bidang XY Blender menghadap +Z; putar +90 derajat di X supaya
+    # berdiri di bidang XZ menghadap -Y (= +Z Three)
+    me.transform(Matrix.Rotation(math.pi / 2, 4, "X"))
     me.materials.clear()
     me.materials.append(mat)
     return me

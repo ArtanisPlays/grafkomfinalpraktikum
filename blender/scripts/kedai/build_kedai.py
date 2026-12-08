@@ -15,6 +15,7 @@ sys.path.insert(0, os.path.join(HERE, "..", "common"))
 sys.path.insert(0, HERE)
 
 import bk_util as U  # noqa: E402
+import kd_detail  # noqa: E402
 
 PREFIX = "KD"
 BLEND_PATH = os.path.join(U.REPO, "blender", "kedai.blend")
@@ -38,6 +39,7 @@ def build():
     static, dynamic = imp.collect()
     imp.build_static(static)
     imp.build_dynamic(dynamic, dynamic_name)
+    kd_detail.apply(imp, man["spec"])
 
     total = 0
     for col in sorted(imp.root.children, key=lambda c: c.name):
