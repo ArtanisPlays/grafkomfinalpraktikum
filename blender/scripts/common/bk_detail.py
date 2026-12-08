@@ -32,18 +32,24 @@ def copy_material(src, name, strip_normal=False, double=None):
             links = node.inputs["Color"].links
             tex = links[0].from_node if links else None
             nt.nodes.remove(node)
-            if tex is None:
-                continue
-            for lk in list(tex.inputs["Vector"].links):
-                mp = lk.from_node
-                for l2 in list(mp.inputs["Vector"].links) if mp.type == "MAPPING" else []:
-                    nt.nodes.remove(l2.from_node)
-                nt.nodes.remove(mp)
-            nt.nodes.remove(tex)
+            if tex is not None:
+                ups = [lk.from_node for lk in tex.inputs["Vector"].links]
+                nt.nodes.remove(tex)
+                prune_unused(nt, ups)
     if double is not None:
         mat.use_backface_culling = not double
     mat["detail_blender"] = True
     return mat
+
+
+def prune_unused(nt, nodes):
+    """Hapus node (Mapping, Texture Coordinate) yang tidak lagi dipakai node lain."""
+    for n in nodes:
+        if n.name not in nt.nodes or any(o.links for o in n.outputs):
+            continue
+        ups = [lk.from_node for i in n.inputs for lk in i.links]
+        nt.nodes.remove(n)
+        prune_unused(nt, ups)
 
 
 def new_material(name, color, rough, metal=0.0, double=False, emission=None):
