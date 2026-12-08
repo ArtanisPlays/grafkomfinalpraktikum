@@ -22,8 +22,9 @@ BLEND_PATH = os.path.join(U.REPO, "blender", "wing-b.blend")
 GLB_PATH = os.path.join(U.APP, "public", "models", "wing-b.glb")
 ARGS = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 
-# Tahap 1: blockout tanpa tekstur (warna dasar = rata-rata tekstur asli).
-TEXTURED = False
+# Tekstur dari kanvas prosedural (materials.js, details.js, steelWing.js) ikut di-pack;
+# peta bump diubah menjadi normal map karena glTF tidak mengenal bump map.
+TEXTURED = True
 
 
 def dynamic_name(d):
