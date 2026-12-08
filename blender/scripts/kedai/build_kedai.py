@@ -1,0 +1,57 @@
+"""Bangun ulang paket 3 (KD_, kedai: deretan booth makanan dan sudut cuci) dari nol, simpan .blend, ekspor .glb.
+
+    "D:/Blender/blender.exe" -b --factory-startup --python blender/scripts/kedai/build_kedai.py
+
+Opsi setelah "--":
+    --no-export   hanya simpan .blend
+    --dump DIR    pakai hasil dump yang sudah ada (lewati Node)
+"""
+
+import os
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, "..", "common"))
+sys.path.insert(0, HERE)
+
+import bk_util as U  # noqa: E402
+
+PREFIX = "KD"
+BLEND_PATH = os.path.join(U.REPO, "blender", "kedai.blend")
+GLB_PATH = os.path.join(U.APP, "public", "models", "kedai.glb")
+ARGS = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+
+# Tahap 1: blockout tanpa tekstur (warna dasar = rata-rata tekstur asli).
+TEXTURED = False
+
+
+def dynamic_name(d):
+    return f"{PREFIX}_{d['name']}"
+
+
+def build():
+    U.reset_scene()
+    dump = ARGS[ARGS.index("--dump") + 1] if "--dump" in ARGS else U.run_dump([PREFIX])
+    man = U.load_dump(dump)
+    imp = U.Importer(man, PREFIX, textured=TEXTURED)
+    static, dynamic = imp.collect()
+    imp.build_static(static)
+    imp.build_dynamic(dynamic, dynamic_name)
+
+    total = 0
+    for col in sorted(imp.root.children, key=lambda c: c.name):
+        tris = sum(U.tri_count_eval(o) for o in col.all_objects)
+        total += tris
+        print(f"  {col.name:32s} {len(col.all_objects):4d} objek {tris:7d} segitiga")
+    print(f"  {'TOTAL':32s} {len(imp.objects):4d} objek {total:7d} segitiga, {len(bpy.data.materials)} material")
+
+    U.save_blend(BLEND_PATH)
+    if "--no-export" not in ARGS:
+        os.makedirs(os.path.dirname(GLB_PATH), exist_ok=True)
+        U.export_glb(GLB_PATH, PREFIX)
+        U.save_blend(BLEND_PATH)
+
+
+import bpy  # noqa: E402
+
+build()
