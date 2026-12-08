@@ -104,7 +104,7 @@ Setiap orang bekerja di branch masing-masing, lalu hasilnya digabung ke `main` l
    ```
 3. **Modeling di Blender**, lalu ekspor `.glb` ke `praktikum-threejs-06/public/models/` dengan nama zona sendiri.
 4. **Coba di scene.** Jalankan `npm run dev`, nyalakan flag zona sendiri di `USE_BLENDER`, dan periksa posisinya.
-5. **Commit hanya file milik sendiri:** `.blend`, `.glb` zonanya, dan foto referensi. Jangan menyentuh file bersama (`layoutSpec.js`, `main.js`, `models.js`). Bila ada yang perlu diubah di sana, minta Dimas.
+5. **Commit hanya file milik sendiri:** `.blend`, `.glb` zonanya, dan foto referensi. Jangan menyentuh file bersama (`layoutSpec.js`, `main.js`, `models.js`, `zones.js`). Bila ada yang perlu diubah di sana, minta Dimas.
    ```bash
    git add blender/wing-a.blend praktikum-threejs-06/public/models/wing-a.glb
    git commit -m "Tambah blockout Wing A"
@@ -123,39 +123,43 @@ Karena tiap orang hanya menyentuh file miliknya sendiri, hampir tidak akan ada k
 
 ## 8. Integrasi ke Three.js
 
-Pemegang paket 4 membuat `src/scene/models.js`. Contoh kerangkanya:
+Integrasi ada di `src/scene/models.js` dan `src/scene/zones.js`, dan dipanggil dari `boot()` di `main.js`.
 
-```js
-import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+**Alur saat aplikasi dibuka:**
 
-const loader = new GLTFLoader();
+1. Keempat `.glb` (`wing-a`, `wing-b`, `kedai`, `mebel-properti`) mulai dimuat paralel saat boot dimulai, sementara tekstur dan geometri prosedural dibangun.
+2. Setelah builder prosedural selesai, setiap mesh prosedural diberi zona dengan `zoneOf()` dari `zones.js`. Aturan ini sama persis dengan yang dipakai `blender/scripts/common/dump_procedural.mjs` saat model dibuat.
+3. Mesh milik paket yang `.glb`-nya berhasil dimuat dilepas dari scene. Jumlah yang dilepas sama dengan jumlah mesh di dump: WA 793, WB 806, KD 503, MP 384.
+4. Properti yang tidak dibawa glTF dipulihkan dari `extras` material:
+   - `envMapIntensity`;
+   - `polygonOffset` dan `renderOrder` untuk stiker, noda, dan lakban;
+   - bayangan (benda transparan dan stiker tidak menghasilkan bayangan);
+   - anisotropi tekstur.
+5. Material bercahaya didaftarkan ke siklus siang-malam dengan nilai yang sama seperti aslinya (tabel `NIGHT_GLOWS`).
+6. `mergeStaticMeshes()` lalu menggabungkan model `.glb` bersama sisa geometri prosedural, sehingga jumlah draw call tetap rendah.
 
-export const USE_BLENDER = {
-  wingA: true,
-  wingB: true,
-  kedai: true,
-  mebel: true
-};
+**Animasi:**
 
-export async function loadZone(scene, url) {
-  const gltf = await loader.loadAsync(url);
-  gltf.scene.traverse((o) => {
-    if (o.isMesh) {
-      o.castShadow = true;
-      o.receiveShadow = true;
-    }
-  });
-  scene.add(gltf.scene);
-  return gltf;
-}
-```
+| Node `.glb` | Penggerak |
+|---|---|
+| `WA_panel_plafon_lepas` | Menyalin rotasi `SkylightHangingPanel` prosedural, yang tetap dianimasikan oleh `details.js` |
+| `WB_kipas_N_kepala`, `WB_kipas_N_baling` | Menyalin rotasi kepala dan rotor `WallFan_N` dari `props.js` |
+| `MP_kucing`, `MP_kucing_kepala` | Napas dan gerakan menoleh dengan rumus `buildCat()` |
 
-Hal yang perlu diperhatikan:
+Kucing tidur di `details.js` (`SleepingCat`) tetap prosedural.
 
-- **Fallback.** Setiap zona punya flag di `USE_BLENDER`. Bila flag mati, builder prosedural lama yang dipakai, sehingga progres satu orang tidak menahan yang lain.
-- **Static batching.** `optimize.js` berjalan sekali di akhir proses build, sedangkan GLB dimuat secara asinkron, jadi model GLB tidak ikut digabung. Karena sudah digabung per material di Blender, ini tidak masalah.
+**Pembanding dan fallback:**
+
+- `?model=prosedural`: tanpa `.glb` sama sekali.
+- `?tanpa=WA,KD`: paket tertentu tetap prosedural.
+- Bila sebuah `.glb` gagal dimuat, paket tersebut otomatis kembali ke versi prosedural, dengan peringatan di konsol.
+- `window.__SCENE_DEBUG__.blenderStats` berisi paket yang terpasang, jumlah mesh yang dilepas, dan jumlah node yang dianimasikan.
+
+**Catatan:**
+
+- **Mengubah pembagian zona.** Ubah `zoneOf()` di `zones.js`, lalu bangun ulang paket yang terdampak dengan skrip di `blender/scripts/<paket>/`.
 - **Walk mode.** Tinggi lantai memakai fungsi dari `layoutSpec.js`. Bila ada ukuran lantai yang berubah di Blender, perbarui juga spesifikasinya.
-- **Lampu dan bayangan.** Titik lampu (PointLight) tetap diatur dari kode. Model hanya membawa geometri dan material.
+- **Lampu.** Titik lampu (PointLight) tetap diatur dari kode. Model hanya membawa geometri dan material.
 
 ## 9. Tahapan
 
