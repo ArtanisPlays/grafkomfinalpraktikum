@@ -18,6 +18,7 @@ import bpy
 import numpy as np
 from mathutils import Vector
 
+import bk_detail as D
 import bk_mesh as BM
 import bk_util as U
 
@@ -96,20 +97,8 @@ def corrugated_roof(imp, spec):
     x0, x1 = mh["minX"] - 0.35, mh["maxX"] + 0.25
     segs = [(8.7, 3.5), (3.5, -1.8), (-1.8, -6.7)]
     src = U.find_material(PREFIX, "atap_seng")
-    mat = new_material(f"{PREFIX}_mat_atap_seng_gelombang", None, 0.52, copy_from=src, double=True)
-    # warna saja: rusuk sekarang geometri, normal map rusuk tidak dipakai lagi
-    nt = mat.node_tree
-    for node in [n for n in nt.nodes if n.type in ("NORMAL_MAP",)]:
-        tex_in = node.inputs["Color"].links[0].from_node if node.inputs["Color"].links else None
-        nt.nodes.remove(node)
-        if tex_in is not None:
-            for lk in list(tex_in.inputs["Vector"].links):
-                mp = lk.from_node
-                if mp.type == "MAPPING":
-                    for l2 in list(mp.inputs["Vector"].links):
-                        nt.nodes.remove(l2.from_node)
-                    nt.nodes.remove(mp)
-            nt.nodes.remove(tex_in)
+    # warna dan kekasaran tetap; normal map dibuang karena rusuk sekarang geometri
+    mat = D.copy_material(src, f"{PREFIX}_mat_atap_seng_gelombang", strip_normal=True, double=True)
 
     nx = int(round((x1 - x0) / RIB * 8))
     xs = np.linspace(x0, x1, nx + 1)

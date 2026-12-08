@@ -424,20 +424,26 @@ class Importer:
     def _override_material(self, mat, m, ov):
         """Material bertekstur foto menggantikan kanvas prosedural.
 
-        ov: color, normal, roughness (path relatif root repo), metres (ukuran nyata satu
-        tekstur), opsional normal_strength, env_map_intensity. UV mesh sudah metrik
-        (mapUV[0] satuan UV per meter), jadi skala Mapping = 1 / (mapUV[0] * metres).
+        ov: color, normal, roughness (path relatif root repo), dan metres (ukuran nyata satu
+        tekstur, angka atau (u, v)) atau uv_scale (skala UV langsung). Opsional: metallic,
+        normal_strength, env_map_intensity. Untuk UV metrik skala Mapping per sumbu =
+        1 / (UV per meter * metres). Lihat bk_textures.py.
         """
         nt = mat.node_tree
         bsdf = nt.nodes["Principled BSDF"]
-        per_m = abs(m["mapUV"][0]) if m.get("mapUV") else 1.0
-        scale = 1.0 / (per_m * ov["metres"])
+        if "uv_scale" in ov:
+            su, sv = ov["uv_scale"]
+        else:
+            mx, my = ov["metres"] if isinstance(ov["metres"], (tuple, list)) else (ov["metres"], ov["metres"])
+            uvm = m.get("mapUV") or [1, 0, 0, 0, 1, 0, 0, 0, 1]
+            su = 1.0 / (abs(uvm[0]) * mx)
+            sv = 1.0 / (abs(uvm[4]) * my)
         tc = nt.nodes.new("ShaderNodeTexCoord")
         tc.location = (-1150, 0)
         mp = nt.nodes.new("ShaderNodeMapping")
         mp.vector_type = "POINT"
         mp.location = (-950, 0)
-        mp.inputs["Scale"].default_value = (scale, scale, 1.0)
+        mp.inputs["Scale"].default_value = (su, sv, 1.0)
         nt.links.new(tc.outputs["UV"], mp.inputs["Vector"])
 
         def tex(key, y, non_color):
@@ -453,15 +459,20 @@ class Importer:
             return n
 
         nt.links.new(tex("color", 300, False).outputs["Color"], bsdf.inputs["Base Color"])
+        # kekasaran_metalik.jpg sudah berformat glTF (G = roughness, B = metalik), jadi
+        # exporter memakai JPEG ini apa adanya tanpa mengemas ulang ke PNG
         tr = tex("roughness", 0, True)
-        nt.links.new(tr.outputs["Color"], bsdf.inputs["Roughness"])
+        sep = nt.nodes.new("ShaderNodeSeparateColor")
+        sep.location = (-400, 0)
+        nt.links.new(tr.outputs["Color"], sep.inputs["Color"])
+        nt.links.new(sep.outputs["Green"], bsdf.inputs["Roughness"])
+        nt.links.new(sep.outputs["Blue"], bsdf.inputs["Metallic"])
         tn = tex("normal", -300, True)
         nm = nt.nodes.new("ShaderNodeNormalMap")
         nm.location = (-400, -300)
         nm.inputs["Strength"].default_value = ov.get("normal_strength", 1.0)
         nt.links.new(tn.outputs["Color"], nm.inputs["Color"])
         nt.links.new(nm.outputs["Normal"], bsdf.inputs["Normal"])
-        bsdf.inputs["Metallic"].default_value = 0.0
         mat.use_backface_culling = not m["doubleSided"]
         mat.diffuse_color = (0.8, 0.8, 0.8, 1.0)
         mat["three_name"] = m["name"] or m["hint"] or ""
