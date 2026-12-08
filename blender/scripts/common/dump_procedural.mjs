@@ -43,10 +43,44 @@ for (const [file, fam] of [
   const p = path.join(FONTS, file);
   if (fs.existsSync(p)) GlobalFonts.registerFromPath(p, fam);
 }
+// Nama kanvas diambil dari kode pembuatnya (variabel `const x = make(...)` atau nama
+// fungsi seperti createExSoeBannerTexture) supaya material tekstur punya nama yang jelas.
+const SKIP_FN = new Set(["makeCanvas", "paintPixels", "createCanvasTexture", "createSignTexture", "toTexture", "make"]);
+const ENTRY_FN = new Set(["createDetails", "createStalls", "createStallClutter", "createProps", "createMaterials", "textures"]);
+const GENERIC = new Set(["canvas", "c", "map", "bump", "tex", "ctx"]);
+const srcCache = new Map();
+function sourceLine(file, line) {
+  if (!srcCache.has(file)) srcCache.set(file, fs.readFileSync(file, "utf8").split(/\r?\n/));
+  return srcCache.get(file)[line - 1] || "";
+}
+function canvasName() {
+  const frames = new Error().stack.split("\n").slice(2);
+  for (const fr of frames) {
+    const m = fr.match(/at (?:([\w.<>]+) \()?(file:\/\/\/[^)]+):(\d+):\d+\)?$/);
+    if (!m) continue;
+    const file = fileURLToPath(m[2]);
+    if (!file.startsWith(SCENE) || file.endsWith("noise.js")) continue;
+    const fn = (m[1] || "").split(".").pop();
+    if (SKIP_FN.has(fn)) continue;
+    const ln = Number(m[3]);
+    const here = sourceLine(file, ln).match(/(?:const|let)\s+(\w+)\s*=/);
+    if (here && !GENERIC.has(here[1])) return here[1];
+    if (fn && fn !== "<anonymous>" && !ENTRY_FN.has(fn)) return fn.replace(/^(create|build)/, "").replace(/(Texture|Maps)$/, "");
+    for (let k = 1; k < 4; k++) {
+      const line = sourceLine(file, ln - k);
+      const c = line.match(/(?:const|let)\s+(\w+)\s*=/) || line.match(/^\s*(\w+):\s*\w+\(/);
+      if (c) return c[1];
+    }
+    return path.basename(file, ".js");
+  }
+  return null;
+}
 globalThis.document = {
   createElement(tag) {
     if (tag !== "canvas") throw new Error("hanya <canvas> yang didukung: " + tag);
-    return createCanvas(1, 1);
+    const c = createCanvas(1, 1);
+    c.__name = canvasName();
+    return c;
   }
 };
 
@@ -106,6 +140,10 @@ const hints = new Map();
 for (const f of ["details.js", "stallClutter.js", "stalls.js", "furniture.js", "props.js"]) {
   const src = fs.readFileSync(path.join(SCENE, f), "utf8");
   for (const m of src.matchAll(/(\w+):\s*flatMat\(0x([0-9a-fA-F]{6})/g)) {
+    const hex = "#" + m[2].toLowerCase();
+    if (!hints.has(hex)) hints.set(hex, m[1]);
+  }
+  for (const m of src.matchAll(/(\w+):\s*(?:glow\()?new THREE\.MeshStandardMaterial\(\{\s*color:\s*0x([0-9a-fA-F]{6})/g)) {
     const hex = "#" + m[2].toLowerCase();
     if (!hints.has(hex)) hints.set(hex, m[1]);
   }
@@ -207,7 +245,7 @@ function texId(tex) {
   const fmt = srgb && !alpha ? "jpg" : "png";
   const file = `t${String(id).padStart(3, "0")}.${fmt}`;
   fs.writeFileSync(path.join(OUT, "tex", file), fmt === "jpg" ? img.toBuffer("image/jpeg", 93) : img.toBuffer("image/png"));
-  texList.push({ id, file, w: img.width, h: img.height, srgb, alpha });
+  texList.push({ id, file, name: img.__name || null, w: img.width, h: img.height, srgb, alpha });
   texIndex.set(img, id);
   return id;
 }

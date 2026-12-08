@@ -21,8 +21,9 @@ BLEND_PATH = os.path.join(U.REPO, "blender", "wing-a.blend")
 GLB_PATH = os.path.join(U.APP, "public", "models", "wing-a.glb")
 ARGS = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 
-# Tahap blockout: geometri, UV, dan warna dasar saja (tekstur menyusul)
-TEXTURED = False
+# Tekstur dari kanvas prosedural (materials.js, details.js) ikut di-pack; peta bump
+# diubah menjadi normal map karena glTF tidak mengenal bump map.
+TEXTURED = True
 
 DYNAMIC_NAMES = {"SkylightHangingPanel": "WA_panel_plafon_lepas"}
 

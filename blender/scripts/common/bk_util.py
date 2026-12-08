@@ -243,6 +243,16 @@ MAT_NAMES = {
     "jar": "glass_toples",
     "clearTin": "glass_kaleng",
     "gallon": "glass_galon",
+    "bluePlastic": "glass_galon_biru",
+    "trayMat": "glass_baki",
+    # warna material tanpa nama di kode (dibuat langsung di argumen makeBox/Mesh)
+    "#8a3b2b": "kayu_lapis_coklat",
+    "#dc2626": "botol_saus_merah",
+    "#facc15": "botol_saus_kuning",
+    "#7f1d1d": "rice_cooker_merah",
+    "#d97706": "jam_dinding_oranye",
+    "#15803d": "tempat_gelas_hijau",
+    "#0284c7": "termos_es_biru",
 }
 
 # ---------------------------------------------------------------------------
@@ -272,7 +282,7 @@ class Importer:
             return self.images[key]
         t = self.man["textures"][tid]
         img = bpy.data.images.load(os.path.join(self.man["_dir"], "tex", t["file"]))
-        img.name = f"{self.prefix}_tex_{t['file'].split('.')[0]}"
+        img.name = f"{self.prefix}_tex_{snake(t['name']) if t.get('name') else t['file'].split('.')[0]}"
         if non_color:
             img.colorspace_settings.name = "Non-Color"
         img.pack()
@@ -285,8 +295,9 @@ class Importer:
         if m["hint"]:
             return self.mat_names.get(m["hint"], snake(m["hint"]))
         if m["map"] is not None:
-            return f"cetak_{self.man['textures'][m['map']]['file'].split('.')[0]}"
-        return "warna_" + m["color"].lstrip("#")
+            t = self.man["textures"][m["map"]]
+            return snake(t["name"]) if t.get("name") else f"cetak_{t['file'].split('.')[0]}"
+        return self.mat_names.get(m["color"].lower(), "warna_" + m["color"].lstrip("#"))
 
     def material(self, mid):
         if mid in self.mats:
@@ -408,7 +419,7 @@ class Importer:
         src = self._image(tid, non_color=True)
         hgt = image_pixels(src)[..., 0].astype(np.float64)
         n = normal_from_height(hgt, scale * self.bump_gain)
-        name = f"{self.prefix}_tex_{self.man['textures'][tid]['file'].split('.')[0]}_nrm"
+        name = f"{self._image(tid, non_color=True).name}_nrm"
         img = new_image(name, n.astype(np.float32), non_color=True, alpha=False, fmt="PNG")
         self.images[key] = img
         return img
