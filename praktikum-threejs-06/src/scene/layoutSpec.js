@@ -348,55 +348,55 @@ export const LAYOUT_SPEC = {
   cameraPresets: [
     {
       id: "overview",
-      label: "1. Overview",
+      label: "1. Gambaran umum",
       position: [19.5, 13.5, 22.0],
       target: [2.5, 1.5, -1.5]
     },
     {
       id: "lesehan",
-      label: "2. Lesehan Hall",
+      label: "2. Area lesehan",
       position: [-10.8, 2.05, 5.8],
       target: [1.5, 1.35, -0.8]
     },
     {
       id: "stalls",
-      label: "3. Food Stalls",
+      label: "3. Kedai",
       position: [-2.0, 2.0, 4.2],
       target: [-3.0, 1.4, -3.8]
     },
     {
       id: "steel-wing",
-      label: "4. Steel Tables",
+      label: "4. Meja baja",
       position: [20.2, 2.4, -13.3],
       target: [13.5, 1.4, -2.5]
     },
     {
       id: "staircase",
-      label: "5. Staircase & Office",
+      label: "5. Tangga dan kantor",
       position: [5.2, 2.2, 1.8],
       target: [11.8, 1.6, -0.6]
     },
     {
       id: "outdoor",
-      label: "6. Outdoor Edge",
+      label: "6. Tepi luar",
       position: [26.0, 4.5, 14.5],
       target: [8.0, 1.8, 1.0]
     },
     {
       id: "mezzanine",
-      label: "7. Mezzanine",
+      label: "7. Mezanin",
       position: [-7.6, 5.25, -4.6],
       target: [2.5, 1.2, 5.0]
     },
     {
       id: "garden",
-      label: "8. Garden Path",
+      label: "8. Jalan taman",
       position: [-6.5, 1.45, 18.2],
       target: [0.5, 2.4, 4.0]
     },
     {
       id: "cat-nap",
-      label: "9. Cat Nap",
+      label: "9. Kucing tidur",
       position: [16.35, 1.42, -6.05],
       target: [14.5, 0.86, -7.5]
     }

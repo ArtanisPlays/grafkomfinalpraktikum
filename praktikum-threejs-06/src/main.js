@@ -30,6 +30,7 @@ const timeLabelEl = document.getElementById("time-label");
 const timeChipsEl = document.getElementById("time-chips");
 const qualityEl = document.getElementById("quality-select");
 const walkBtnEl = document.getElementById("walk-btn");
+const peopleBtnEl = document.getElementById("people-btn");
 const walkHintEl = document.getElementById("walk-hint");
 const statsEl = document.getElementById("stats");
 
@@ -80,6 +81,7 @@ let pipeline = null;
 let reflector = null;
 let materials = null;
 let ready = false;
+let people = null;
 
 // Materials whose glow follows the hour (lamp globes, lit windows, signage)
 const nightGlows = [];
@@ -256,7 +258,7 @@ function enterWalk() {
   document.body.classList.add("walking");
   walkHintEl.hidden = false;
   walkBtnEl.classList.add("active");
-  walkBtnEl.textContent = "Exit walk (F)";
+  walkBtnEl.textContent = "Keluar (F)";
   for (const btn of presetButtons.values()) btn.classList.remove("active");
   requestLock();
 }
@@ -277,7 +279,7 @@ function exitWalk() {
   document.body.classList.remove("walking");
   walkHintEl.hidden = true;
   walkBtnEl.classList.remove("active");
-  walkBtnEl.textContent = "Walk mode (F)";
+  walkBtnEl.textContent = "Mode jalan (F)";
 }
 
 function requestLock() {
@@ -322,6 +324,19 @@ function updateWalk(dt) {
   camera.rotation.order = "YXZ";
   camera.rotation.set(walk.pitch, walk.yaw, 0);
 }
+
+function setPeopleVisible(visible) {
+  if (!people) return;
+  people.visible = visible;
+  peopleBtnEl.classList.toggle("active", visible);
+  peopleBtnEl.textContent = visible ? "Tampil (P)" : "Disembunyikan (P)";
+  renderer.shadowMap.needsUpdate = true;
+}
+
+peopleBtnEl.addEventListener("click", () => {
+  setPeopleVisible(!people?.visible);
+  peopleBtnEl.blur();
+});
 
 walkBtnEl.addEventListener("click", () => {
   if (walk.active) exitWalk();
@@ -375,6 +390,8 @@ window.addEventListener("keydown", (event) => {
     goToPreset(num - 1);
   } else if ((event.key === "r" || event.key === "R") && !walk.active) {
     goToPreset(0);
+  } else if ((event.key === "p" || event.key === "P") && !walk.active) {
+    setPeopleVisible(!people?.visible);
   } else if (event.key === "n" || event.key === "N") {
     setTime(atmosphere && atmosphere.state.time > 18.2 ? 15.5 : 19.5);
   }
@@ -411,8 +428,8 @@ function trackPerformance(dt) {
 
   const level = pipeline.quality;
   statsEl.textContent =
-    `${fpsWindow.fps.toFixed(0)} fps  ·  ${QUALITY_LEVELS[level].label}\n` +
-    `${frameInfo.calls} draws  ·  ${(frameInfo.triangles / 1000).toFixed(0)}k tris`;
+    `${fpsWindow.fps.toFixed(0)} fps, kualitas ${QUALITY_LEVELS[level].label.toLowerCase()}\n` +
+    `${frameInfo.calls} draw call, ${(frameInfo.triangles / 1000).toFixed(0)} ribu segitiga`;
 
   // Step down one tier when the machine clearly cannot keep up (until the user picks a tier themselves)
   if (autoQuality && fpsWindow.fps < 21) {
@@ -446,7 +463,7 @@ async function boot() {
   // Model Blender dimuat paralel selama geometri prosedural dibangun
   const blenderModels = loadBlenderModels();
 
-  await step("Generating procedural textures");
+  await step("Membuat tekstur");
   materials = createMaterials();
   materials.registerNightGlow = (material, day, night) => {
     nightGlows.push({ material, day, night });
@@ -455,22 +472,22 @@ async function boot() {
   materials.registerNightGlow(materials.lampEmissive, 0.04, 3.4);
 
   const roots = {};
-  await step("Raising the structure");
+  await step("Membangun gedung");
   roots.building = createBuilding(LAYOUT_SPEC, materials);
   worldGroup.add(roots.building);
 
-  await step("Furnishing the hall and stalls");
+  await step("Memasang meja dan kedai");
   roots.furniture = createFurniture(LAYOUT_SPEC, materials);
   roots.stalls = createStalls(LAYOUT_SPEC, materials);
   roots.props = createProps(LAYOUT_SPEC, materials);
   worldGroup.add(roots.furniture, roots.stalls, roots.props);
 
-  await step("Adding wear, wiring and clutter");
+  await step("Menambahkan detail");
   roots.details = createDetails(LAYOUT_SPEC, materials);
   roots.stallClutter = createStallClutter(LAYOUT_SPEC, materials);
   worldGroup.add(roots.details, roots.stallClutter);
 
-  await step("Placing the Blender models");
+  await step("Memasang model Blender");
   const blenderStats = applyBlenderModels({
     worldGroup,
     roots,
@@ -479,19 +496,23 @@ async function boot() {
     registerNightGlow: materials.registerNightGlow
   });
 
-  await step("Seating the students");
-  worldGroup.add(createPeople(LAYOUT_SPEC, materials));
+  await step("Menambahkan orang");
+  // Orang digabung terpisah dari bangunan supaya bisa disembunyikan (tombol Orang / P)
+  people = createPeople(LAYOUT_SPEC, materials);
+  mergeStaticMeshes(people);
+  people.userData.noMerge = true;
+  worldGroup.add(people);
 
-  await step("Planting the garden and the neighbourhood");
+  await step("Membangun taman dan lingkungan");
   const outdoorGroup = createOutdoor(LAYOUT_SPEC, materials);
   worldGroup.add(outdoorGroup);
   const surroundings = createSurroundings(LAYOUT_SPEC, materials, { outdoorGroup });
   worldGroup.add(surroundings);
 
-  await step("Batching geometry");
+  await step("Menggabungkan geometri");
   const mergeStats = mergeStaticMeshes(worldGroup);
 
-  await step("Lighting the scene");
+  await step("Mengatur cahaya");
   setupLampLights();
   // Street lamps along the driveway (the three nearest the hall get a real light)
   for (const [x, y, z] of (surroundings.userData.nightLights || []).slice(0, 3)) {
@@ -529,6 +550,7 @@ async function boot() {
     materials,
     mergeStats,
     blenderStats,
+    setPeopleVisible,
     goToPreset,
     setTime,
     setQuality: (level) => setQuality(level, { manual: true }),
@@ -545,14 +567,14 @@ async function boot() {
   };
 
   ready = true;
-  await step("Ready");
+  await step("Siap");
   loadingEl.classList.add("done");
   setTimeout(() => loadingEl.remove(), 900);
   requestAnimationFrame(animate);
 }
 
 if (infoEl) {
-  infoEl.textContent = "Drag: Orbit · Right-drag: Pan · Scroll: Zoom · 1–9: Views · F: Walk · N: Day/Night";
+  infoEl.textContent = "Seret: putar, klik kanan: geser, scroll: zoom, 1-9: sudut kamera, F: jalan, N: siang/malam, P: orang";
 }
 
 /* ------------------------------------------------------------------ */
@@ -606,5 +628,5 @@ function renderFrame() {
 
 boot().catch((error) => {
   console.error(error);
-  if (loadingStepEl) loadingStepEl.textContent = `Failed to build the scene: ${error.message}`;
+  if (loadingStepEl) loadingStepEl.textContent = `Gagal membangun scene: ${error.message}`;
 });

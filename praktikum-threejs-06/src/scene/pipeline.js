@@ -19,9 +19,9 @@ import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 
 export const QUALITY_LEVELS = {
   ultra: { label: "Ultra", maxDpr: 2, msaa: 4, ao: true, aoSamples: 16, bloom: true, reflection: true, shadows: true },
-  high: { label: "High", maxDpr: 1.5, msaa: 4, ao: true, aoSamples: 12, bloom: true, reflection: true, shadows: true },
-  medium: { label: "Medium", maxDpr: 1.25, msaa: 4, ao: false, aoSamples: 0, bloom: true, reflection: true, shadows: true },
-  low: { label: "Low", maxDpr: 1, msaa: 0, ao: false, aoSamples: 0, bloom: false, reflection: false, shadows: true }
+  high: { label: "Tinggi", maxDpr: 1.5, msaa: 4, ao: true, aoSamples: 12, bloom: true, reflection: true, shadows: true },
+  medium: { label: "Sedang", maxDpr: 1.25, msaa: 4, ao: false, aoSamples: 0, bloom: true, reflection: true, shadows: true },
+  low: { label: "Rendah", maxDpr: 1, msaa: 0, ao: false, aoSamples: 0, bloom: false, reflection: false, shadows: true }
 };
 
 export const QUALITY_ORDER = ["ultra", "high", "medium", "low"];

@@ -23,7 +23,7 @@ Aturan zona ada di `zoneOf()` dalam `dump_procedural.mjs`. Integrasi Three memak
 
 | Detail | Keterangan |
 |---|---|
-| Bevel | Modifier hidup (lebar 4–15 mm, harden normals) pada plester, balok jingga, plint, keramik tangga, kayu, laminasi; diterapkan saat ekspor |
+| Bevel | Modifier hidup (lebar 4 sampai 15 mm, harden normals) pada plester, balok jingga, plint, keramik tangga, kayu, laminasi; diterapkan saat ekspor |
 | Seng gelombang | Lembaran bergelombang sungguhan (rusuk 19 cm, tinggi 18 mm) di tiga bidang atap paviliun. Bidang barat utara yang terpuntir mengikuti permukaan bilinear `getSteelWingRoofY`. Bidang barat berhenti 0,3 m sebelum bubungan supaya tidak menembus tutup bubungan. Muka atas pelat seng lama dihapus |
 | Pintu gudang bawah tangga | Rozet dan gagang tuas stainless, lubang kunci, dua engsel |
 | Dinding gudang | Dua sakelar dan satu stopkontak |

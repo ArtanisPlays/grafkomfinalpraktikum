@@ -27,7 +27,7 @@ Aturan zona ada di `zoneOf()` dalam `dump_procedural.mjs`. Integrasi Three memak
 
 | Detail | Keterangan |
 |---|---|
-| Bevel | Modifier hidup (lebar 4–15 mm, harden normals) pada plester, balok jingga, dinding merah, plint, laminasi, kayu, kabinet; diterapkan saat ekspor. Kolom dan lampu tidak di-bevel karena silindernya sudah halus |
+| Bevel | Modifier hidup (lebar 4 sampai 15 mm, harden normals) pada plester, balok jingga, dinding merah, plint, laminasi, kayu, kabinet; diterapkan saat ekspor. Kolom dan lampu tidak di-bevel karena silindernya sudah halus |
 | Seng gelombang | Lembaran bergelombang sungguhan (rusuk 19 cm, sama dengan tekstur asli) di tiga bidang atap; muka atas pelat lama dihapus agar tidak z-fighting |
 | List plafon | 78 batang kayu di setiap sambungan panel plafon 1,25 m, termasuk potongan di sekitar lubang skylight |
 | Pintu kaca | Patch fitting atas/bawah, floor spring, dan kunci lantai pada pintu ganda relung dan pintu kaca kantor |
