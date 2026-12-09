@@ -42,8 +42,8 @@ DATA = LocationService.get_user_data()
 TMP = tempfile.mkdtemp(prefix="orang_tex_")
 
 # Batas segitiga per bagian setelah decimate
-TRI_LIMIT = {"badan": 6500, "rambut": 2600, "sepatu": 900, "hijab": 3000, "celemek": 600}
-TRI_LIMIT_CLOTHES = 3200
+TRI_LIMIT = {"badan": 4000, "rambut": 1500, "sepatu": 500, "hijab": 1800, "celemek": 400}
+TRI_LIMIT_CLOTHES = 2000
 TEX_SIZE = {"badan": 1024, "mata": 256, "alis": 256, "bulu_mata": 256, "rambut": 1024}
 TEX_SIZE_CLOTHES = 1024
 NORMAL_SIZE = 512
