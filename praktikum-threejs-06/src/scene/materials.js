@@ -662,23 +662,43 @@ export function createSignTexture({
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
 
+  // Teks tidak boleh keluar dari bingkai: font dikecilkan sampai baris terpanjang muat
+  const inset = border ? 8 + Math.max(6, Math.round(height * 0.04)) : 0;
+  const maxW = width - 2 * inset - width * 0.08;
+  const fitFont = (weight, size, texts) => {
+    let px = size;
+    ctx.font = `${weight} ${px}px Arial, sans-serif`;
+    const widest = Math.max(...texts.map((t) => ctx.measureText(t).width));
+    if (widest > maxW) px = Math.floor((px * maxW) / widest);
+    ctx.font = `${weight} ${px}px Arial, sans-serif`;
+    return px;
+  };
+
+  // subtitle boleh berupa array: setiap elemen satu baris
+  const subs = (Array.isArray(subtitle) ? subtitle : [subtitle]).filter(Boolean);
+
   if (title) {
     ctx.fillStyle = titleColor;
-    ctx.font = `bold ${Math.round(height * 0.22)}px Arial, sans-serif`;
-    ctx.fillText(title, width / 2, height * (subtitle || lines.length ? 0.25 : 0.5));
+    fitFont("bold", Math.round(height * 0.22), [title]);
+    ctx.fillText(title, width / 2, height * (subs.length || lines.length ? 0.25 : 0.5));
   }
 
-  if (subtitle) {
+  let subBottom = 0;
+  if (subs.length) {
     ctx.fillStyle = textColor;
-    ctx.font = `bold ${Math.round(height * 0.11)}px Arial, sans-serif`;
-    ctx.fillText(subtitle, width / 2, height * 0.45);
+    const px = fitFont("bold", Math.round(height * 0.11), subs);
+    const gap = px * 1.15;
+    const y0 = height * 0.45 - ((subs.length - 1) * gap) / 2;
+    subs.forEach((t, i) => ctx.fillText(t, width / 2, y0 + i * gap));
+    subBottom = y0 + (subs.length - 1) * gap + px * 0.6;
   }
 
   if (lines.length) {
     ctx.fillStyle = textColor;
-    ctx.font = `600 ${Math.round(height * 0.09)}px Arial, sans-serif`;
-    const startY = height * (subtitle ? 0.62 : 0.5);
-    const step = (height * 0.34) / Math.max(1, lines.length);
+    const px = fitFont("600", Math.round(height * 0.09), lines);
+    // subjudul berbaris-baris sudah memakan tempat: baris isi dirapatkan
+    const step = subs.length > 1 ? px * 1.35 : Math.max((height * 0.34) / lines.length, px * 1.25);
+    const startY = subs.length ? Math.max(height * 0.62, subBottom + px * 1.1) : height * 0.5;
     lines.forEach((line, idx) => {
       ctx.fillText(line, width / 2, startY + idx * step);
     });

@@ -900,7 +900,7 @@ export function createStalls(layoutSpec, materials) {
     titleColor: "#1e3a8a",
     textColor: "#111827",
     title: "BUDAYAKAN",
-    subtitle: "BEBERES SETELAH MAKAN !!",
+    subtitle: ["BEBERES", "SETELAH MAKAN!"],
     lines: ["Kembalikan piring", "ke meja penjual"]
   });
   const beberesPoster = makeBox(0.36, 0.5, 0.015, new THREE.MeshStandardMaterial({ map: beberesTex }));
