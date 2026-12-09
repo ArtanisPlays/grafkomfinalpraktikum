@@ -1213,94 +1213,6 @@ function buildSteelWingExtras(spec, materials, M) {
 }
 
 /* ------------------------------------------------------------------ */
-/* Orange cat asleep on a picnic table                                 */
-/* ------------------------------------------------------------------ */
-
-function buildSleepingCat(M) {
-  const cat = new THREE.Group();
-  cat.name = "SleepingCat";
-  const fur = M.catOrange;
-  const pale = M.catCream;
-
-  const body = new THREE.Mesh(new THREE.SphereGeometry(0.15, 18, 12), fur);
-  body.scale.set(1.25, 0.62, 0.95);
-  body.position.set(0, 0.085, 0);
-  body.castShadow = true;
-  cat.add(body);
-  // Tabby stripes
-  for (let i = -2; i <= 2; i++) {
-    const stripe = new THREE.Mesh(new THREE.TorusGeometry(0.128 - Math.abs(i) * 0.012, 0.009, 5, 14, Math.PI), M.catStripe);
-    stripe.position.set(i * 0.055, 0.086, 0);
-    stripe.rotation.y = Math.PI / 2;
-    stripe.scale.set(0.95, 0.66, 1);
-    cat.add(stripe);
-  }
-  const haunch = new THREE.Mesh(new THREE.SphereGeometry(0.1, 12, 10), fur);
-  haunch.scale.set(1.0, 0.75, 0.9);
-  haunch.position.set(-0.12, 0.075, 0.06);
-  cat.add(haunch);
-
-  // Head tucked down on the front paws, eyes shut
-  const head = new THREE.Group();
-  const skull = new THREE.Mesh(new THREE.SphereGeometry(0.078, 14, 12), fur);
-  skull.scale.set(1.0, 0.86, 1.02);
-  head.add(skull);
-  const muzzle = new THREE.Mesh(new THREE.SphereGeometry(0.04, 10, 8), pale);
-  muzzle.scale.set(1.1, 0.7, 0.9);
-  muzzle.position.set(0, -0.02, 0.058);
-  head.add(muzzle);
-  const nose = new THREE.Mesh(new THREE.SphereGeometry(0.009, 6, 6), M.catNose);
-  nose.position.set(0, -0.008, 0.094);
-  head.add(nose);
-  for (const s of [-1, 1]) {
-    const ear = new THREE.Mesh(new THREE.ConeGeometry(0.03, 0.06, 4), fur);
-    ear.position.set(s * 0.048, 0.068, -0.005);
-    ear.rotation.set(0.1, Math.PI / 4, s * -0.3);
-    head.add(ear);
-    const lidLine = new THREE.Mesh(new THREE.TorusGeometry(0.014, 0.003, 4, 8, Math.PI), M.catStripe);
-    lidLine.position.set(s * 0.032, 0.008, 0.07);
-    lidLine.rotation.set(0.2, s * 0.35, Math.PI);
-    head.add(lidLine);
-  }
-  head.position.set(0.19, 0.07, 0.035);
-  head.rotation.set(0.25, 0.5, 0.12);
-  cat.add(head);
-
-  for (const s of [-1, 1]) {
-    const paw = new THREE.Mesh(new THREE.SphereGeometry(0.03, 8, 8), pale);
-    paw.scale.set(1.5, 0.6, 0.9);
-    paw.position.set(0.2, 0.02, 0.02 + s * 0.045);
-    cat.add(paw);
-  }
-
-  // Tail wrapped around the body
-  const tailCurve = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(-0.2, 0.05, 0.0),
-    new THREE.Vector3(-0.24, 0.035, 0.1),
-    new THREE.Vector3(-0.14, 0.03, 0.17),
-    new THREE.Vector3(0.0, 0.028, 0.17),
-    new THREE.Vector3(0.1, 0.026, 0.14)
-  ]);
-  const tail = new THREE.Mesh(new THREE.TubeGeometry(tailCurve, 14, 0.022, 7, false), fur);
-  tail.castShadow = true;
-  cat.add(tail);
-  const tip = new THREE.Mesh(new THREE.SphereGeometry(0.023, 8, 6), pale);
-  tip.position.set(0.1, 0.026, 0.14);
-  cat.add(tip);
-
-  markDynamic(cat);
-  registerAnimator((time) => {
-    const breath = 1 + Math.sin(time * 1.25) * 0.035;
-    body.scale.y = 0.62 * breath;
-    haunch.scale.y = 0.75 * (1 + Math.sin(time * 1.25 - 0.3) * 0.02);
-    // The occasional ear twitch
-    const twitch = Math.max(0, Math.sin(time * 0.7) - 0.985) * 40;
-    head.rotation.z = 0.12 + twitch * 0.05;
-  });
-  return cat;
-}
-
-/* ------------------------------------------------------------------ */
 /* Entry point                                                         */
 /* ------------------------------------------------------------------ */
 
@@ -1439,13 +1351,6 @@ export function createDetails(layoutSpec, materials) {
   group.add(buildSurfaceWear(layoutSpec, materials, M));
   group.add(buildMezzanineDeck(layoutSpec, materials, M));
   group.add(buildSteelWingExtras(layoutSpec, materials, M));
-
-  // The orange cat that owns the steel tables
-  const napTable = layoutSpec.furniture.steelPicnicTables[2];
-  const cat = buildSleepingCat(M);
-  cat.position.set(napTable.x + 0.12, napTable.height + 0.004, napTable.z - 0.1);
-  cat.rotation.y = -0.6;
-  group.add(cat);
 
   return group;
 }

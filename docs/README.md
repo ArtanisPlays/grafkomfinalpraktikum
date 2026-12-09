@@ -146,8 +146,6 @@ Integrasi ada di `src/scene/models.js` dan `src/scene/zones.js`, dan dipanggil d
 | `WB_kipas_N_kepala`, `WB_kipas_N_baling` | Menyalin rotasi kepala dan rotor `WallFan_N` dari `props.js` |
 | `MP_kucing`, `MP_kucing_kepala` | Napas dan gerakan menoleh dengan rumus `buildCat()` |
 
-Kucing tidur di `details.js` (`SleepingCat`) tetap prosedural.
-
 **Pembanding dan fallback:**
 
 - `?model=prosedural`: tanpa `.glb` sama sekali.

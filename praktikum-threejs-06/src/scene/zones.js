@@ -24,7 +24,6 @@ export function zoneOf(names, c, tag = {}) {
   if (has("CurvedStaircase") || has("SteelWingStructure")) return "WB";
   if (has("LampsAndFixtures")) return x < XB ? "WA" : "WB";
   // details.js
-  if (has("SleepingCat")) return "KEEP";
   if (has("RoofTrim") || has("Electrical") || has("Signage")) return x < XB ? "WA" : "WB";
   if (has("SkylightDetails") || has("OfficeDetails")) return "WA";
   if (has("StairwellDetails") || has("MezzanineDeck") || has("SteelWingExtras")) return "WB";

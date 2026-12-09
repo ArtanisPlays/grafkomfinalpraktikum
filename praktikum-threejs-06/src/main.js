@@ -574,7 +574,7 @@ async function boot() {
 }
 
 if (infoEl) {
-  infoEl.textContent = "Seret: putar, klik kanan: geser, scroll: zoom, 1-9: sudut kamera, F: jalan, N: siang/malam, P: orang";
+  infoEl.textContent = "Seret: putar, klik kanan: geser, scroll: zoom, 1-8: sudut kamera, F: jalan, N: siang/malam, P: orang";
 }
 
 /* ------------------------------------------------------------------ */

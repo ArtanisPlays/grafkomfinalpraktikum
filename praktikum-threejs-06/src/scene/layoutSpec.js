@@ -393,12 +393,6 @@ export const LAYOUT_SPEC = {
       label: "8. Jalan taman",
       position: [-6.5, 1.45, 18.2],
       target: [0.5, 2.4, 4.0]
-    },
-    {
-      id: "cat-nap",
-      label: "9. Kucing tidur",
-      position: [16.35, 1.42, -6.05],
-      target: [14.5, 0.86, -7.5]
     }
   ]
 };
