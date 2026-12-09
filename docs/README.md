@@ -160,6 +160,18 @@ Integrasi ada di `src/scene/models.js` dan `src/scene/zones.js`, dan dipanggil d
 - `people.js` tetap membangun dan memose figur prosedural. `peopleModel.js` memilih varian, mewarnai baju, celana, rok, hijab, dan celemek dengan warna figur asli, lalu mengarahkan tulang rig mengikuti arah lengan, kaki, punggung, dan kepala figur.
 - Orang yang diam dihitung skinning-nya sekali di CPU dan ikut digabung `mergeStaticMeshes`. Tiga pejalan kaki tetap `SkinnedMesh` yang diarahkan ulang setiap frame.
 
+**Pohon (`pohon.glb`, `src/scene/pohonModel.js`):**
+
+- `blender/scripts/pohon/build_pohon.py` mengunduh `tree_small_02` (Poly Haven, CC0, 2 juta segitiga) dan merampingkannya: setiap daun yang disimpan menjadi satu kartu bertekstur alfa, batang di-decimate. Ada dua tingkat detail, `PH_pohon` (sekitar 20 ribu segitiga) dan `PH_pohon_jauh` (sekitar 5 ribu).
+- Pohon kanopi prosedural di `outdoor.js` diganti `THREE.LOD` setinggi pohon aslinya, berpindah ke versi jauh di atas 28 m. Daun tetap bergoyang dengan shader angin `wind.js`.
+- `?pohon=prosedural`: pohon tetap prosedural.
+
+**Langit (`public/textures/langit_siang.jpg`):**
+
+- `blender/scripts/langit/build_langit.py` mengubah HDRI `kloofendal_48d_partly_cloudy_puresky` (Poly Haven, CC0) menjadi JPEG belahan atas langit, dengan matahari dihapus.
+- Shader langit di `atmosphere.js` mencampur foto ini pada siang hari. Matahari, senja, dan malam tetap prosedural, jadi pengatur jam tetap berfungsi. Pantulan (IBL) ikut memakai foto karena di-bake dari shader yang sama.
+- `?langit=prosedural`: langit prosedural saja.
+
 **Catatan:**
 
 - **Mengubah pembagian zona.** Ubah `zoneOf()` di `zones.js`, lalu bangun ulang paket yang terdampak dengan skrip di `blender/scripts/<paket>/`.
