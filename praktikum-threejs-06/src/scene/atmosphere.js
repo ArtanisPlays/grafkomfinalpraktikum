@@ -9,6 +9,10 @@ import * as THREE from "three";
  *     scene.environment, so steel, glass and glazed tile reflect the actual sky
  *   - the shadow-casting sun / moon directional light and the hemisphere fill
  *   - fog colour, exposure, and how hard the artificial lamps are working
+ *
+ * Di siang hari langit prosedural dicampur dengan foto langit (public/textures/langit_siang.jpg,
+ * HDRI CC0 Poly Haven yang mataharinya sudah dihapus, lihat blender/scripts/langit). Matahari,
+ * halo, senja, dan malam tetap prosedural sehingga jam tetap bekerja. ?langit=prosedural mematikannya.
  */
 
 const skyVertex = /* glsl */ `
@@ -33,6 +37,10 @@ const skyFragment = /* glsl */ `
   uniform float uCloudCover;
   uniform float uStars;
   uniform float uTime;
+  uniform sampler2D uPhoto;
+  uniform float uPhotoMix;
+  uniform float uPhotoGain;
+  uniform float uPhotoYaw;
   varying vec3 vDir;
 
   float hash(vec2 p) {
@@ -87,6 +95,16 @@ const skyFragment = /* glsl */ `
       cloud += uSunColor * uSunStrength * pow(sd, 12.0) * 0.25;
       float distFade = smoothstep(0.0, 0.2, d.y);
       col = mix(col, cloud, cover * distFade * 0.9);
+    }
+
+    // Foto langit siang: belahan atas equirectangular (v = 0 cakrawala, 1 zenit)
+    if (uPhotoMix > 0.001 && d.y > -0.06) {
+      float u = atan(d.z, d.x) * 0.15915494 + 0.5 + uPhotoYaw;
+      float v = asin(clamp(d.y, 0.0, 1.0)) * 0.63661977;
+      vec3 photo = texture2D(uPhoto, vec2(u, v)).rgb * uPhotoGain;
+      photo += uSunColor * uSunStrength * (pow(sd, 6.0) * 0.12 + pow(sd, 90.0) * 0.5);
+      photo += uSunColor * uSunStrength * smoothstep(0.99965, 0.99985, sd) * 14.0;
+      col = mix(col, photo, uPhotoMix * smoothstep(-0.06, 0.0, d.y));
     }
 
     // Stars
@@ -150,8 +168,26 @@ export function createAtmosphere({ scene, renderer, focus = new THREE.Vector3(3.
     uSunStrength: { value: 1 },
     uCloudCover: { value: 0.52 },
     uStars: { value: 0 },
-    uTime: { value: 0 }
+    uTime: { value: 0 },
+    uPhoto: { value: new THREE.DataTexture(new Uint8Array([128, 160, 210, 255]), 1, 1) },
+    uPhotoMix: { value: 0 },
+    uPhotoGain: { value: 1.5 },
+    uPhotoYaw: { value: 0.18 }
   };
+  uniforms.uPhoto.value.needsUpdate = true;
+  let photoReady = false;
+  if (new URLSearchParams(window.location.search).get("langit") !== "prosedural") {
+    new THREE.TextureLoader().load(`${import.meta.env.BASE_URL}textures/langit_siang.jpg`, (tex) => {
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.ClampToEdgeWrapping;
+      tex.generateMipmaps = false; // atan melompat di sambungan u, mipmap akan menggambar garis
+      tex.minFilter = THREE.LinearFilter;
+      uniforms.uPhoto.value = tex;
+      photoReady = true;
+      setTime(state.time);
+    });
+  }
 
   const skyMaterial = new THREE.ShaderMaterial({
     uniforms,
@@ -241,6 +277,7 @@ export function createAtmosphere({ scene, renderer, focus = new THREE.Vector3(3.
     uniforms.uSunColor.value.setRGB(1.0, 0.52 + 0.44 * warm, 0.22 + 0.66 * warm);
     uniforms.uSunStrength.value = smooth(-0.1, 0.08, elev);
     uniforms.uStars.value = night;
+    uniforms.uPhotoMix.value = photoReady ? day * 0.92 : 0;
     uniforms.uSunDir.value.copy(sunDir);
 
     const sunPower = smooth(-0.015, 0.28, elev);
