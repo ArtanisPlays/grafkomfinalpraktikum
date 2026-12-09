@@ -19,6 +19,9 @@ const SHIRTS = [0x2f5d9e, 0x9c2f2f, 0xe7e4dc, 0x2f7d5a, 0x3a3f47, 0xd9a23a, 0x6c
 const PANTS = [0x23283a, 0x2d3d5c, 0x1c1c1f, 0x6b5a45, 0x3b4252, 0x4a4f57];
 const HIJABS = [0x2a3a5c, 0x8a3a4a, 0xd8c7b0, 0x3d6a5a, 0x1f1f24, 0xb9a0c9, 0x7a8a9c, 0xc9a25a];
 
+// figur yang dibuat selama createPeople berjalan (diganti model .glb oleh peopleModel.js)
+let registry = null;
+
 function limb(len, radius, material) {
   const mesh = new THREE.Mesh(new THREE.CapsuleGeometry(radius, len, 3, 8), material);
   mesh.position.y = -len / 2;
@@ -176,7 +179,15 @@ function createFigure({
     root.userData.skirtMesh = skirtMesh;
   }
 
-  return { root, body, hips, spine, head, armL, armR, legL, legR, scale: s };
+  // mesh badan saja (barang yang nanti ditempel ke sendi tidak termasuk)
+  const bodyMeshes = [];
+  root.traverse((o) => {
+    if (o.isMesh) bodyMeshes.push(o);
+  });
+  const opts = { height, skin, hair, shirt, pants, shoes, hijab, longSleeve, skirt, barefoot, apron };
+  const f = { root, body, hips, spine, head, armL, armR, legL, legR, scale: s, opts, bodyMeshes, walker: false, seated: false };
+  if (registry) registry.push(f);
+  return f;
 }
 
 /* ------------------------------------------------------------------ */
@@ -201,6 +212,7 @@ function poseStand(f, { armsDown = true, lean = 0 } = {}) {
 /** Cross-legged on the floor (sila), as everyone sits at the lesehan tables. */
 function poseCross(f, { lean = 0.22, arms = "type", headTilt = 0.18 } = {}) {
   dropSkirt(f);
+  f.seated = true;
   f.hips.position.y = 0.105;
   f.spine.rotation.x = lean;
   f.head.rotation.x = headTilt;
@@ -214,6 +226,7 @@ function poseCross(f, { lean = 0.22, arms = "type", headTilt = 0.18 } = {}) {
 /** Sitting on the floor with the knees drawn up. */
 function poseKneesUp(f, { lean = -0.12, arms = "knees" } = {}) {
   dropSkirt(f);
+  f.seated = true;
   f.hips.position.y = 0.125;
   f.spine.rotation.x = lean;
   f.legL.hip.rotation.set(-(Math.PI / 2 + 0.72), 0, 0.14);
@@ -226,6 +239,7 @@ function poseKneesUp(f, { lean = -0.12, arms = "knees" } = {}) {
 /** On a bench or chair with the seat top at `seatY` (world metres). */
 function poseBench(f, seatY, { lean = 0.14, arms = "table", headTilt = 0.1 } = {}) {
   dropSkirt(f);
+  f.seated = true;
   f.hips.position.y = seatY / f.scale + 0.082;
   f.spine.rotation.x = lean;
   f.head.rotation.x = headTilt;
@@ -414,6 +428,7 @@ function makeTumbler(colour) {
 export function createPeople(layoutSpec, materials) {
   const group = new THREE.Group();
   group.name = "People";
+  registry = [];
   const glow = materials.registerNightGlow || ((m) => m);
   const rng = createRng(31337);
   const pick = (list) => list[Math.floor(rng() * list.length)];
@@ -828,6 +843,7 @@ export function createPeople(layoutSpec, materials) {
   /* ---------- Walkers ---------- */
   const addWalker = (figure, path, speed, phase0, withBag) => {
     const { root } = figure;
+    figure.walker = true;
     markDynamic(root);
     root.traverse((o) => {
       if (o.isMesh) o.castShadow = false;
@@ -957,5 +973,7 @@ export function createPeople(layoutSpec, materials) {
   outside.groundY = layoutSpec.exteriorGroundY + 0.03;
   addWalker(w, outside, 1.22, 30, 0x1f2a44);
 
+  group.userData.figures = registry;
+  registry = null;
   return group;
 }

@@ -19,6 +19,7 @@ import { createPipeline, QUALITY_LEVELS, QUALITY_ORDER } from "./scene/pipeline.
 import { mergeStaticMeshes } from "./scene/optimize.js";
 import { updateAnimators } from "./scene/animation.js";
 import { loadBlenderModels, applyBlenderModels } from "./scene/models.js";
+import { loadPeopleModel, applyPeopleModel } from "./scene/peopleModel.js";
 
 const appEl = document.getElementById("app");
 const cameraBarEl = document.getElementById("camera-bar");
@@ -462,6 +463,7 @@ async function step(label) {
 async function boot() {
   // Model Blender dimuat paralel selama geometri prosedural dibangun
   const blenderModels = loadBlenderModels();
+  const peopleModel = loadPeopleModel();
 
   await step("Membuat tekstur");
   materials = createMaterials();
@@ -499,6 +501,7 @@ async function boot() {
   await step("Menambahkan orang");
   // Orang digabung terpisah dari bangunan supaya bisa disembunyikan (tombol Orang / P)
   people = createPeople(LAYOUT_SPEC, materials);
+  applyPeopleModel(people, await peopleModel);
   mergeStaticMeshes(people);
   people.userData.noMerge = true;
   worldGroup.add(people);
