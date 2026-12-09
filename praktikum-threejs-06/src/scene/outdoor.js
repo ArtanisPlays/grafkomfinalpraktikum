@@ -798,6 +798,8 @@ function createCanopyTree(scale, seed, materials, outdoorMats) {
   topCrown.receiveShadow = true;
   tree.add(topCrown);
 
+  // ditandai supaya bisa diganti model pohon .glb (pohonModel.js)
+  tree.userData.canopyTree = { scale, seed };
   return tree;
 }
 

@@ -20,6 +20,7 @@ import { mergeStaticMeshes } from "./scene/optimize.js";
 import { updateAnimators } from "./scene/animation.js";
 import { loadBlenderModels, applyBlenderModels } from "./scene/models.js";
 import { loadPeopleModel, applyPeopleModel } from "./scene/peopleModel.js";
+import { loadTreeModel, applyTreeModel } from "./scene/pohonModel.js";
 
 const appEl = document.getElementById("app");
 const cameraBarEl = document.getElementById("camera-bar");
@@ -464,6 +465,7 @@ async function boot() {
   // Model Blender dimuat paralel selama geometri prosedural dibangun
   const blenderModels = loadBlenderModels();
   const peopleModel = loadPeopleModel();
+  const treeModel = loadTreeModel();
 
   await step("Membuat tekstur");
   materials = createMaterials();
@@ -508,6 +510,7 @@ async function boot() {
 
   await step("Membangun taman dan lingkungan");
   const outdoorGroup = createOutdoor(LAYOUT_SPEC, materials);
+  applyTreeModel(outdoorGroup, await treeModel);
   worldGroup.add(outdoorGroup);
   const surroundings = createSurroundings(LAYOUT_SPEC, materials, { outdoorGroup });
   worldGroup.add(surroundings);
