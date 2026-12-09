@@ -10,7 +10,7 @@ Yang dipindah ke Blender:
 - Kedai makanan beserta isinya.
 - Mebel dan properti di dalam bangunan.
 
-Yang tetap berupa kode prosedural: orang, area luar, gedung sekitar, burung, langit dan waktu, refleksi lantai, dan post-processing.
+Orang memakai paket tambahan `orang.glb` (lihat bagian 8, Orang). Yang tetap berupa kode prosedural: area luar, gedung sekitar, burung, langit dan waktu, refleksi lantai, dan post-processing.
 
 ## 2. Pembagian Paket
 
@@ -152,6 +152,13 @@ Integrasi ada di `src/scene/models.js` dan `src/scene/zones.js`, dan dipanggil d
 - `?tanpa=WA,KD`: paket tertentu tetap prosedural.
 - Bila sebuah `.glb` gagal dimuat, paket tersebut otomatis kembali ke versi prosedural, dengan peringatan di konsol.
 - `window.__SCENE_DEBUG__.blenderStats` berisi paket yang terpasang, jumlah mesh yang dilepas, dan jumlah node yang dianimasikan.
+- `?orang=prosedural`: orang tetap figur prosedural.
+
+**Orang (`orang.glb`, `src/scene/peopleModel.js`):**
+
+- Dibangun dari MakeHuman lewat add-on MPFB dengan aset CC0: `blender/scripts/orang/siapkan_mpfb.py` menyiapkan profil Blender terpisah, lalu `build_orang.py` membuat 8 varian (pria, wanita berhijab dengan rok atau celana, penjual bercelemek) dengan rig `game_engine`.
+- `people.js` tetap membangun dan memose figur prosedural. `peopleModel.js` memilih varian, mewarnai baju, celana, rok, hijab, dan celemek dengan warna figur asli, lalu mengarahkan tulang rig mengikuti arah lengan, kaki, punggung, dan kepala figur.
+- Orang yang diam dihitung skinning-nya sekali di CPU dan ikut digabung `mergeStaticMeshes`. Tiga pejalan kaki tetap `SkinnedMesh` yang diarahkan ulang setiap frame.
 
 **Catatan:**
 
