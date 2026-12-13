@@ -1,6 +1,6 @@
 {
   "name": "praktikum-threejs-06",
-  "version": "0.0.0",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -48,7 +48,8 @@
     "mac": {
       "target": "dmg",
       "category": "public.app-category.education"
-    }
+    },
+    "artifactName": "Aula-Asrama-ITS-${version}-${arch}.${ext}"
   },
   "desktopName": "aula-asrama-its.desktop"
 }
