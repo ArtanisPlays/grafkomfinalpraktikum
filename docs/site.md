@@ -144,7 +144,7 @@ Captured from the running Three.js viewer on High at 1280 × 800, with a 390 × 
 
 | Interface | Settings |
 | --- | --- |
-| [![Default viewer](screenshots/default.jpg)](screenshots/default.jpg) Default view | [![Expanded display panel](screenshots/display.jpg)](screenshots/display.jpg) Display settings |
+| [![Default viewer](../public/aula-preview.jpg)](../public/aula-preview.jpg) Default view | [![Expanded display panel](screenshots/display.jpg)](screenshots/display.jpg) Display settings |
 | [![Night view](screenshots/night.jpg)](screenshots/night.jpg) Night lighting | [![Camera presets](screenshots/config.jpg)](screenshots/config.jpg) Camera selection |
 
 [![Portrait view on mobile](screenshots/mobile.jpg)](screenshots/mobile.jpg)

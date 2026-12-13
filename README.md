@@ -2,7 +2,7 @@
 
 Explore the communal hall, canteen and nearby dormitory grounds in Surabaya. Three.js loads the finished Aula, people and tree exports from `public/models/`. JavaScript builds the exterior around their existing layout at one metre per world unit.
 
-![Aula seen from the court](docs/screenshots/default.jpg)
+![Aula seen from the court](public/aula-preview.jpg)
 
 ## Run locally
 
@@ -60,3 +60,16 @@ The manual [Desktop builds workflow](.github/workflows/desktop.yml) produces x64
 ## Edit the environment
 
 Start with [site layout](src/scene/site/layout.js) for positions and dimensions. The [site report](docs/site.md) includes the evidence, uncertainty, component guide, feature inventory, performance comparison and screenshots. The [Blender documentation](docs/README.md) describes the source assets separately.
+
+## Embedding the tour
+
+Use the homepage URL in Canva's Embed app. [Canva uses Iframely](https://www.canva.dev/docs/apps/embedding-rich-media/), so interactive playback requires [provider approval](https://iframely.com/qa/request). For a custom domain, set `VITE_SITE_URL` to the HTTPS origin without a trailing slash and rebuild before submitting. Until approved, link the [preview image](public/aula-preview.jpg) to the homepage in Canva.
+
+For sites that accept HTML, the embed view starts with controls hidden. Press H or select the eye button to restore them.
+
+```html
+<iframe title="Aula Asrama ITS"
+  src="https://grafkomfinalpraktikum.vercel.app/?embed=1"
+  style="width:100%;aspect-ratio:16/10;border:0"
+  loading="lazy" allowfullscreen></iframe>
+```
