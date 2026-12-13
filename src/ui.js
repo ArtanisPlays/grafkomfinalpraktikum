@@ -69,6 +69,7 @@ export function initializeUI({ zoom, reset, walk }) {
     if (!e.target.closest("[data-panel]")) close();
   });
   byId("hide").onclick = restore.onclick = hide;
+  if (new URLSearchParams(location.search).get("embed") === "1") hide();
   byId("reset").onclick = reset;
   byId("closer").onclick = () => zoom(0.78);
   byId("farther").onclick = () => zoom(1 / 0.78);
