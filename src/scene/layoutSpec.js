@@ -2,7 +2,7 @@
  * Master Spatial Architecture & Layout Specification
  * 1 unit = 1 meter | Y-up | Interior tiled floor top surface = y: 0.0
  *
- * Orientation:
+ * Local drawing directions only. Geographic +X is roughly north, +Z east.
  *  -X = West (Window-grid gable end)
  *  +X = East (Curved staircase & Steel Dining Pavilion Wing)
  *  -Z = North (2-story service wall: food stalls, office, mezzanine)
@@ -299,58 +299,13 @@ export const LAYOUT_SPEC = {
     cat: { x: 5.5, z: 0.1, rotY: -0.65, pose: "lounging" }
   },
 
-  // Outdoor Perimeter, Curb, Driveway, Trash Bins & Greenery (owned by outdoor.js)
-  outdoor: {
-    // Paved driveway/breezeway along south (+Z) & east (+X)
-    drivewaySouth: { minX: -22.0, maxX: 28.0, minZ: 8.5, maxZ: 13.5 },
-    drivewayEast: { minX: 11.5, maxX: 28.0, minZ: 3.5, maxZ: 13.5 },
-    // Lawn / garden beds
-    lawnSouth: { minX: -24.0, maxX: 30.0, minZ: 13.5, maxZ: 20.0 },
-    lawnWest: { minX: -24.0, maxX: -14.0, minZ: -16.0, maxZ: 13.5 },
-    lawnEast: { minX: 21.5, maxX: 30.0, minZ: -18.0, maxZ: 3.5 },
-    lawnNorth: { minX: -22.0, maxX: 30.0, minZ: -22.0, maxZ: -14.5 },
-    // Grouped colorful trash bins (green, orange, red, blue) along east Wing B & south edge
-    trashBinGroups: [
-      {
-        // Wing B east edge (seen in steel tables photos)
-        startX: 20.7,
-        startZ: -6.2,
-        axis: "z",
-        spacing: 0.72,
-        rotY: -Math.PI / 2,
-        colors: ["#2e8b57", "#d97228", "#c93b3b", "#2a62b8"]
-      },
-      {
-        // Wing A south-west outdoor edge
-        startX: -11.5,
-        startZ: 8.6,
-        axis: "x",
-        spacing: 0.72,
-        rotY: 0,
-        colors: ["#2e8b57", "#4a5568", "#2e8b57"]
-      }
-    ],
-    // Trees & shrubs around the perimeter
-    trees: [
-      { x: -17.5, z: 12.0, scale: 1.25 },
-      { x: -17.0, z: 2.0, scale: 1.1 },
-      { x: -9.0, z: 16.0, scale: 1.35 },
-      { x: 1.5, z: 16.5, scale: 1.2 },
-      { x: 14.5, z: 16.0, scale: 1.3 },
-      { x: 25.0, z: 7.0, scale: 1.2 },
-      { x: 24.8, z: -3.5, scale: 1.15 },
-      { x: 24.5, z: -12.5, scale: 1.3 },
-      { x: 16.5, z: -18.0, scale: 1.2 }
-    ]
-  },
-
-  // Camera Presets for main.js UI & Keyboard shortcuts (1-6)
+  // Camera presets for the toolbar and keyboard shortcuts (1-9, 0)
   cameraPresets: [
     {
       id: "overview",
       label: "1. Gambaran umum",
-      position: [19.5, 13.5, 22.0],
-      target: [2.5, 1.5, -1.5]
+      position: [30, 4.9, 22],
+      target: [9.5, 2.0, -0.6]
     },
     {
       id: "lesehan",
@@ -393,6 +348,8 @@ export const LAYOUT_SPEC = {
       label: "8. Jalan taman",
       position: [-6.5, 1.45, 18.2],
       target: [0.5, 2.4, 4.0]
-    }
+    },
+    { id: "aerial", label: "Tampak udara", position: [-22, 71, 57], target: [5, 0, 2] },
+    { id: "shore", label: "Tepi danau", position: [4, 1.65, 6], target: [3, 1.4, 15] }
   ]
 };

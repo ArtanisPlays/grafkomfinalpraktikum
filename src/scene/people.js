@@ -1,3 +1,4 @@
+import { site } from "./site/layout.js";
 import * as THREE from "three";
 import { box, cyl, rod, flatMat } from "./geomUtils.js";
 import { createRng } from "./noise.js";
@@ -929,8 +930,8 @@ export function createPeople(layoutSpec, materials) {
   addWalker(
     w,
     [
-      [-11.5, 7.82],
-      [9.4, 7.82],
+      [-11.5, 7.49],
+      [9.4, 7.49],
       [10.3, 6.6],
       [9.4, 6.1],
       [-11.5, 6.25],
@@ -947,11 +948,11 @@ export function createPeople(layoutSpec, materials) {
   addWalker(
     w,
     [
-      [16.75, -13.2],
-      [16.75, 1.6],
+      [16.58, -13.2],
+      [16.58, 1.6],
       [17.15, 2.3],
-      [17.5, 1.6],
-      [17.5, -13.2],
+      [16.98, 1.6],
+      [16.98, -13.2],
       [17.1, -13.8]
     ],
     1.0,
@@ -962,15 +963,8 @@ export function createPeople(layoutSpec, materials) {
   // Outside along the driveway
   w = student({ hijab: null, shirt: 0x2f7d5a, pants: 0x1c1c1f, skirt: false });
   poseStand(w);
-  const outside = [
-    [-19, 10.4],
-    [24.5, 10.4],
-    [25.2, 11.2],
-    [24.5, 12.0],
-    [-19, 12.0],
-    [-19.8, 11.2]
-  ];
-  outside.groundY = layoutSpec.exteriorGroundY + 0.03;
+  const outside = site.walk.slice();
+  outside.groundY = site.grade;
   addWalker(w, outside, 1.22, 30, 0x1f2a44);
 
   group.userData.figures = registry;

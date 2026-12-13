@@ -1,73 +1,116 @@
 <!doctype html>
 <html lang="id">
-
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <link
-    rel="icon"
-    type="image/svg+xml"
-    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23d94826'/%3E%3Cpath d='M6 17L16 8l10 9v9H6z' fill='%23f8fafc'/%3E%3C/svg%3E"
-  />
-  <title>Aula dan Kantin Asrama ITS</title>
-</head>
-
-<body>
-  <div id="app">
-    <div id="hud">
-      <div class="hud-header">
-        <strong>Aula dan Kantin Asrama ITS</strong>
-        <span id="info">Seret untuk memutar kamera, klik kanan untuk menggeser, scroll untuk zoom</span>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <title>Aula Asrama ITS</title>
+    <link rel="icon" href="/aula.svg" />
+  </head>
+  <body>
+    <main id="app">
+      <div id="hud">
+        <header class="surface">
+          <img src="/aula.svg" width="40" height="40" alt="" />
+          <div>
+            <h1>Aula Asrama ITS</h1>
+            <small><i data-icon="pin"></i>Sukolilo, Surabaya</small>
+          </div>
+        </header>
+        <div id="actions" class="surface">
+          <button data-panel="help" title="Panduan (?)" aria-label="Panduan"><i data-icon="help"></i></button>
+          <button id="hide" title="Sembunyikan kontrol (H)" aria-label="Sembunyikan kontrol">
+            <i data-icon="hide"></i>
+          </button>
+          <button id="full" title="Layar penuh" aria-label="Layar penuh"><i data-icon="expand"></i></button>
+        </div>
+        <nav class="surface" aria-label="Kontrol utama">
+          <button data-panel="views" title="Pilih sudut kamera">
+            <i data-icon="camera"></i>Kamera<i data-icon="up"></i>
+          </button>
+          <button id="walk-btn" title="Mode jalan (F)"><i data-icon="walk"></i><span>Jalan</span></button>
+          <b></b>
+          <button data-panel="sunlight" title="Atur waktu">
+            <i data-icon="sun"></i><output id="time-label" for="time-slider">09:00</output>
+          </button>
+          <button data-panel="display" title="Pengaturan tampilan"><i data-icon="sliders"></i>Tampilan</button>
+        </nav>
+        <section id="views" class="surface" hidden>
+          <h2>Sudut kamera</h2>
+          <div id="camera-bar"></div>
+          <button class="row reset" id="reset"><i data-icon="reset"></i>Atur ulang kamera<kbd>R</kbd></button>
+        </section>
+        <section id="sunlight" class="surface" hidden>
+          <h2>Waktu</h2>
+          <div class="row"><label for="time-slider">Waktu Surabaya</label><strong id="local-time"></strong></div>
+          <input id="time-slider" type="range" min="5.5" max="21" step="0.05" value="9" />
+          <div id="time-chips">
+            <button class="chip" data-time="7">Pagi</button>
+            <button class="chip" data-time="12">Siang</button>
+            <button class="chip" data-time="15.5">Sore</button>
+            <button class="chip" data-time="17.45">Senja</button>
+            <button class="chip" data-time="19.5">Malam</button>
+          </div>
+        </section>
+        <section id="display" class="surface" hidden>
+          <h2>Tampilan</h2>
+          <div class="row">
+            <label for="quality-select">Kualitas grafis</label>
+            <select id="quality-select">
+              <option value="auto" selected>Otomatis</option>
+              <option value="ultra">Ultra</option>
+              <option value="high">Tinggi</option>
+              <option value="medium">Sedang</option>
+              <option value="low">Rendah</option>
+            </select>
+          </div>
+          <button class="row" id="people-btn" role="switch" aria-checked="true">
+            Tampilkan orang<kbd>P</kbd><span></span>
+          </button>
+          <button class="row" id="stats-btn" role="switch" aria-checked="false">Statistik kinerja<span></span></button>
+        </section>
+        <section id="help" class="surface" hidden>
+          <h2>Panduan</h2>
+          <p>
+            Seret untuk memutar kamera. Geser dengan klik kanan atau dua jari. Gulir atau cubit layar untuk memperbesar.
+          </p>
+          <div class="row">Sudut kamera <kbd>1–9, 0</kbd></div>
+          <div class="row">Atur ulang kamera <kbd>R</kbd></div>
+          <div class="row">Mode jalan <kbd>F</kbd></div>
+          <div class="row">Siang atau malam <kbd>N</kbd></div>
+          <div class="row">Tampilkan orang <kbd>P</kbd></div>
+          <div class="row">Sembunyikan kontrol <kbd>H</kbd></div>
+          <h3>Saat berjalan</h3>
+          <p>Gerakkan tetikus atau seret untuk melihat sekitar. Di layar sentuh, gunakan tombol arah untuk berjalan.</p>
+          <div class="row">Bergerak <kbd>W A S D</kbd></div>
+          <div class="row">Menoleh atau maju mundur <kbd>← ↑ ↓ →</kbd></div>
+          <div class="row">Lihat atas atau bawah <kbd>Alt + ↑ ↓</kbd></div>
+          <div class="row">Naik atau turun <kbd>E / Q</kbd></div>
+          <div class="row">Berlari <kbd>Shift</kbd></div>
+          <div class="row">Keluar atau tutup panel <kbd>Esc</kbd></div>
+        </section>
+        <div id="stats" class="surface" hidden></div>
+        <div id="walk-hint" class="surface" hidden>WASD untuk bergerak · Esc untuk keluar</div>
+        <div id="pad" hidden>
+          <button data-key="KeyW" aria-label="Maju"><i data-icon="up"></i></button>
+          <button data-key="KeyA" aria-label="Kiri"><i data-icon="up"></i></button>
+          <button data-key="KeyS" aria-label="Mundur"><i data-icon="up"></i></button>
+          <button data-key="KeyD" aria-label="Kanan"><i data-icon="up"></i></button>
+        </div>
+        <div id="zoom" class="surface">
+          <button id="closer" title="Perbesar" aria-label="Perbesar"><i data-icon="plus"></i></button>
+          <button id="farther" title="Perkecil" aria-label="Perkecil"><i data-icon="minus"></i></button>
+        </div>
       </div>
-      <div id="camera-bar" role="toolbar" aria-label="Sudut kamera"></div>
-    </div>
-
-    <div id="control-panel" aria-label="Pengaturan">
-      <div class="control-row">
-        <label for="time-slider">Jam</label>
-        <output id="time-label" for="time-slider">15:30</output>
+      <button id="restore" class="surface" aria-label="Tampilkan kontrol" title="Tampilkan kontrol (H)" hidden>
+        <i data-icon="show"></i>
+      </button>
+      <div id="loading" role="status">
+        <img src="/aula.svg" width="52" height="52" alt="" />
+        <strong>Aula Asrama ITS</strong>
+        <span id="loading-step">Menyiapkan tampilan</span>
+        <button hidden onclick="location.reload()">Coba lagi</button>
       </div>
-      <input id="time-slider" type="range" min="5.5" max="21" step="0.05" value="15.5" />
-      <div class="chip-row" id="time-chips">
-        <button type="button" class="chip" data-time="7">Pagi</button>
-        <button type="button" class="chip" data-time="12">Siang</button>
-        <button type="button" class="chip" data-time="15.5">Sore</button>
-        <button type="button" class="chip" data-time="17.45">Senja</button>
-        <button type="button" class="chip" data-time="19.5">Malam</button>
-      </div>
-      <div class="control-row split">
-        <label for="quality-select">Kualitas</label>
-        <select id="quality-select">
-          <option value="ultra">Ultra</option>
-          <option value="high" selected>Tinggi</option>
-          <option value="medium">Sedang</option>
-          <option value="low">Rendah</option>
-        </select>
-        <button type="button" id="walk-btn" class="chip strong" title="Berjalan setinggi mata (F)">Mode jalan (F)</button>
-      </div>
-      <div class="control-row split">
-        <label for="people-btn">Orang</label>
-        <button type="button" id="people-btn" class="chip active" title="Tampilkan atau sembunyikan orang (P)">Tampil (P)</button>
-      </div>
-    </div>
-
-    <div id="stats" aria-live="off"></div>
-
-    <div id="walk-hint" hidden>
-      <strong>Mode jalan</strong>
-      WASD untuk bergerak, mouse atau panah kiri/kanan untuk menoleh, Shift untuk lari, F atau Esc untuk keluar
-    </div>
-
-    <div id="loading">
-      <div class="loading-card">
-        <div class="spinner" aria-hidden="true"></div>
-        <strong>Memuat kantin...</strong>
-        <span id="loading-step">Membuat tekstur</span>
-      </div>
-    </div>
-  </div>
-
-  <script type="module" src="/src/main.js"></script>
-</body>
-
+    </main>
+    <script type="module" src="/src/main.js"></script>
+  </body>
 </html>

@@ -2,15 +2,11 @@ import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 
 import "./style.css";
+import { initializeUI } from "./ui.js";
 import { LAYOUT_SPEC } from "./scene/layoutSpec.js";
-import { createMaterials } from "./scene/materials.js";
-import { createBuilding } from "./scene/building.js";
-import { createFurniture } from "./scene/furniture.js";
-import { createStalls } from "./scene/stalls.js";
-import { createProps } from "./scene/props.js";
-import { createOutdoor } from "./scene/outdoor.js";
-import { createDetails } from "./scene/details.js";
-import { createStallClutter } from "./scene/stallClutter.js";
+import { createCanvasTexture, createMaterials } from "./scene/materials.js";
+import { exteriorHeight, containsXZ } from "./scene/site/terrain.js";
+import { site } from "./scene/site/layout.js";
 import { createPeople } from "./scene/people.js";
 import { createSurroundings } from "./scene/surroundings.js";
 import { createAtmosphere } from "./scene/atmosphere.js";
@@ -18,13 +14,13 @@ import { createFloorReflection } from "./scene/reflection.js";
 import { createPipeline, QUALITY_LEVELS, QUALITY_ORDER } from "./scene/pipeline.js";
 import { mergeStaticMeshes } from "./scene/optimize.js";
 import { updateAnimators } from "./scene/animation.js";
-import { loadBlenderModels, applyBlenderModels } from "./scene/models.js";
+import { loadBlenderModels, applyBlenderModels, PACKAGES } from "./scene/models.js";
 import { loadPeopleModel, applyPeopleModel } from "./scene/peopleModel.js";
-import { loadTreeModel, applyTreeModel } from "./scene/pohonModel.js";
+import { loadTreeModel } from "./scene/pohonModel.js";
 
 const appEl = document.getElementById("app");
 const cameraBarEl = document.getElementById("camera-bar");
-const infoEl = document.getElementById("info");
+
 const loadingEl = document.getElementById("loading");
 const loadingStepEl = document.getElementById("loading-step");
 const timeSliderEl = document.getElementById("time-slider");
@@ -46,9 +42,25 @@ scene.background = new THREE.Color(0x0b1120);
 const camera = new THREE.PerspectiveCamera(52, window.innerWidth / window.innerHeight, 0.08, 420);
 camera.layers.enable(1); // layer 1 = distant surroundings (skipped by the floor reflection)
 const initialPreset = LAYOUT_SPEC.cameraPresets[0];
+function adaptView() {
+  // Include the gable and the approach in the portrait field of view.
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.fov = 52 + 20 * THREE.MathUtils.clamp((1.3 - camera.aspect) / 0.82, 0, 1);
+  camera.updateProjectionMatrix();
+}
+adaptView();
 camera.position.set(...initialPreset.position);
 
-const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+function createRenderer() {
+  try {
+    return new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+  } catch (error) {
+    loadingStepEl.textContent = "WebGL 2 tidak tersedia. Aktifkan akselerasi grafis di peramban.";
+    loadingEl.querySelector("button").hidden = false;
+    throw error;
+  }
+}
+const renderer = createRenderer();
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
 renderer.shadowMap.enabled = true;
@@ -65,7 +77,7 @@ controls.target.set(...initialPreset.target);
 controls.enableDamping = true;
 controls.dampingFactor = 0.07;
 controls.minDistance = 0.6;
-controls.maxDistance = 85.0;
+controls.maxDistance = 165;
 controls.maxPolarAngle = Math.PI * 0.497;
 controls.zoomSpeed = 0.9;
 controls.update();
@@ -147,12 +159,14 @@ function goToPreset(presetIndex) {
   if (!preset) return;
   if (walk.active) exitWalk();
 
+  ui.close();
   transitionState = {
     targetPos: new THREE.Vector3(...preset.position),
-    targetLook: new THREE.Vector3(...preset.target)
+    targetLook: new THREE.Vector3(...preset.target),
   };
   for (const [idx, btn] of presetButtons.entries()) {
     btn.classList.toggle("active", idx === presetIndex);
+    btn.setAttribute("aria-pressed", String(idx === presetIndex));
   }
 }
 
@@ -160,13 +174,23 @@ LAYOUT_SPEC.cameraPresets.forEach((preset, idx) => {
   const btn = document.createElement("button");
   btn.type = "button";
   btn.className = idx === 0 ? "preset-btn active" : "preset-btn";
-  btn.textContent = preset.label;
+  const number = document.createElement("span");
+  number.textContent = String(idx + 1).padStart(2, "0");
+  btn.append(number, preset.label.replace(/^\d+\. /, ""));
+  btn.setAttribute("aria-pressed", String(idx === 0));
   btn.addEventListener("click", () => goToPreset(idx));
   cameraBarEl.appendChild(btn);
   presetButtons.set(idx, btn);
 });
 
+function clearPreset() {
+  for (const btn of presetButtons.values()) {
+    btn.classList.remove("active");
+    btn.setAttribute("aria-pressed", "false");
+  }
+}
 controls.addEventListener("start", () => {
+  clearPreset();
   transitionState = null;
 });
 
@@ -186,6 +210,7 @@ function setTime(hours, { fromSlider = false } = {}) {
   const clamped = Math.min(21, Math.max(5.5, hours));
   if (!fromSlider) timeSliderEl.value = String(clamped);
   timeLabelEl.textContent = formatTime(clamped);
+  ui.time(clamped, timeLabelEl.textContent);
   for (const chip of timeChipsEl.querySelectorAll(".chip")) {
     chip.classList.toggle("active", Math.abs(Number(chip.dataset.time) - clamped) < 0.03);
   }
@@ -203,13 +228,16 @@ let autoQuality = true;
 function setQuality(level, { manual = false } = {}) {
   if (!QUALITY_LEVELS[level]) return;
   if (manual) autoQuality = false;
-  qualityEl.value = level;
+  qualityEl.value = autoQuality ? "auto" : level;
   if (pipeline) pipeline.setQuality(level);
   fpsWindow.frames = 0;
   fpsWindow.time = 0;
 }
 
-qualityEl.addEventListener("change", () => setQuality(qualityEl.value, { manual: true }));
+qualityEl.addEventListener("change", () => {
+  autoQuality = qualityEl.value === "auto";
+  setQuality(autoQuality ? "high" : qualityEl.value);
+});
 
 /* ------------------------------------------------------------------ */
 /* Walk mode (first person, eye level)                                 */
@@ -223,17 +251,44 @@ const walk = {
   eyeY: 1.6,
   keys: new Set(),
   dragging: false,
-  wasLocked: false
+  wasLocked: false,
 };
 const _dir = new THREE.Vector3();
 const canvas = renderer.domElement;
+const ui = initializeUI({
+  walk,
+  reset: () => goToPreset(0),
+  zoom: (factor) => {
+    transitionState = null;
+    camera.position.sub(controls.target).multiplyScalar(factor).add(controls.target);
+    controls.update();
+  },
+});
 
 function groundAt(x, z) {
   const a = LAYOUT_SPEC.wings.mainHall;
   const b = LAYOUT_SPEC.wings.steelWing;
   const insideA = x > a.minX && x < a.maxX && z > a.minZ && z < a.maxZ;
   const insideB = x > b.minX && x < b.maxX && z > b.minZ && z < b.maxZ;
-  return insideA || insideB ? LAYOUT_SPEC.floorY : LAYOUT_SPEC.exteriorGroundY;
+  return insideA || insideB ? LAYOUT_SPEC.floorY : exteriorHeight(x, z);
+}
+
+const obstacles = [site.pickup, site.cart, ...site.cars];
+const trunks = [...site.trees, ...site.ornamentals, ...site.palms, ...site.lamps, ...site.signs];
+function canWalk(x, z) {
+  if (site.ponds.some((p) => containsXZ(p, x, z))) return false;
+  if (trunks.some(([tx, tz]) => Math.hypot(tx - x, tz - z) < 0.58)) return false;
+  if (
+    site.buildings.some(
+      (b) =>
+        Math.abs(x - b.x) < (b.yaw ? b.depth : b.length) / 2 + 0.2 &&
+        Math.abs(z - b.z) < (b.yaw ? b.length : b.depth) / 2 + 0.2,
+    )
+  )
+    return false;
+  if (site.scooters.some(([sx, sz]) => Math.abs(x - sx) < 1 && Math.abs(z - sz) < 0.52)) return false;
+  if (Math.abs(z + 19.5) < 1 && site.bikeXs.some((u) => Math.abs(x - u) < 0.54)) return false;
+  return !obstacles.some(([cx, cz]) => Math.abs(cx - x) < 1 && Math.abs(cz - z) < 2.35);
 }
 
 function enterWalk() {
@@ -243,7 +298,7 @@ function enterWalk() {
   controls.enabled = false;
 
   camera.getWorldDirection(_dir);
-  const highUp = camera.position.y > 3.2 || Math.abs(camera.position.x) > 30 || Math.abs(camera.position.z) > 24;
+  const highUp = camera.position.y > 3.2 || !canWalk(camera.position.x, camera.position.z);
   if (highUp) {
     // Drop in at the west end of the lesehan hall, looking down its length
     camera.position.set(-11.2, 1.6, 6.4);
@@ -260,8 +315,8 @@ function enterWalk() {
   document.body.classList.add("walking");
   walkHintEl.hidden = false;
   walkBtnEl.classList.add("active");
-  walkBtnEl.textContent = "Keluar (F)";
-  for (const btn of presetButtons.values()) btn.classList.remove("active");
+  ui.walking(true);
+  clearPreset();
   requestLock();
 }
 
@@ -281,10 +336,11 @@ function exitWalk() {
   document.body.classList.remove("walking");
   walkHintEl.hidden = true;
   walkBtnEl.classList.remove("active");
-  walkBtnEl.textContent = "Mode jalan (F)";
+  ui.walking(false);
 }
 
 function requestLock() {
+  if (matchMedia("(pointer: coarse)").matches) return;
   try {
     const result = canvas.requestPointerLock?.();
     if (result && typeof result.catch === "function") result.catch(() => {});
@@ -300,7 +356,9 @@ function updateWalk(dt) {
   walk.yaw += turn * dt * 1.7;
   walk.pitch = THREE.MathUtils.clamp(walk.pitch + tilt * dt * 1.2, -1.35, 1.35);
 
-  const forward = (k.has("KeyW") || (k.has("ArrowUp") && !k.has("Alt")) ? 1 : 0) - (k.has("KeyS") || (k.has("ArrowDown") && !k.has("Alt")) ? 1 : 0);
+  const forward =
+    (k.has("KeyW") || (k.has("ArrowUp") && !k.has("Alt")) ? 1 : 0) -
+    (k.has("KeyS") || (k.has("ArrowDown") && !k.has("Alt")) ? 1 : 0);
   const strafe = (k.has("KeyD") ? 1 : 0) - (k.has("KeyA") ? 1 : 0);
   const rise = (k.has("KeyE") ? 1 : 0) - (k.has("KeyQ") ? 1 : 0);
   const speed = (k.has("ShiftLeft") || k.has("ShiftRight") ? 5.2 : 2.3) * dt;
@@ -309,12 +367,14 @@ function updateWalk(dt) {
     const len = Math.hypot(forward, strafe);
     const fx = -Math.sin(walk.yaw);
     const fz = -Math.cos(walk.yaw);
-    camera.position.x += ((fx * forward - fz * strafe) / len) * speed;
-    camera.position.z += ((fz * forward + fx * strafe) / len) * speed;
+    const dx = ((fx * forward - fz * strafe) / len) * speed;
+    const dz = ((fz * forward + fx * strafe) / len) * speed;
+    const p = camera.position;
+    if (walk.lift > 2 || canWalk(p.x + dx, p.z)) p.x += dx;
+    if (walk.lift > 2 || canWalk(p.x, p.z + dz)) p.z += dz;
   }
-  const world = LAYOUT_SPEC.bounds.world;
-  camera.position.x = THREE.MathUtils.clamp(camera.position.x, world.minX - 14, world.maxX + 14);
-  camera.position.z = THREE.MathUtils.clamp(camera.position.z, world.minZ - 10, world.maxZ + 14);
+  camera.position.x = THREE.MathUtils.clamp(camera.position.x, -48, 40);
+  camera.position.z = THREE.MathUtils.clamp(camera.position.z, -28, 38);
 
   walk.lift = THREE.MathUtils.clamp(walk.lift + rise * dt * 2.2, -1.0, 9);
   const targetY = groundAt(camera.position.x, camera.position.z) + 1.6 + walk.lift;
@@ -331,7 +391,7 @@ function setPeopleVisible(visible) {
   if (!people) return;
   people.visible = visible;
   peopleBtnEl.classList.toggle("active", visible);
-  peopleBtnEl.textContent = visible ? "Tampil (P)" : "Disembunyikan (P)";
+  peopleBtnEl.setAttribute("aria-checked", String(visible));
   renderer.shadowMap.needsUpdate = true;
 }
 
@@ -346,8 +406,24 @@ walkBtnEl.addEventListener("click", () => {
   walkBtnEl.blur();
 });
 
-canvas.addEventListener("pointerdown", () => {
+let lastTouch = null;
+canvas.addEventListener("pointermove", (event) => {
+  if (!walk.active || lastTouch?.id !== event.pointerId) return;
+  walk.yaw -= (event.clientX - lastTouch.x) * 0.005;
+  walk.pitch = THREE.MathUtils.clamp(walk.pitch - (event.clientY - lastTouch.y) * 0.005, -1.35, 1.35);
+  lastTouch.x = event.clientX;
+  lastTouch.y = event.clientY;
+});
+canvas.addEventListener("lostpointercapture", (event) => {
+  if (lastTouch?.id === event.pointerId) lastTouch = null;
+});
+canvas.addEventListener("pointerdown", (event) => {
   if (!walk.active) return;
+  if (event.pointerType === "touch") {
+    canvas.setPointerCapture(event.pointerId);
+    lastTouch = { id: event.pointerId, x: event.clientX, y: event.clientY };
+    return;
+  }
   walk.dragging = true;
   if (document.pointerLockElement !== canvas) requestLock();
 });
@@ -371,8 +447,15 @@ window.addEventListener("keydown", (event) => {
   if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") {
     if (event.key !== "Escape") return;
   }
+  if (event.key === "Escape" && ui.close(true)) return;
+  if (event.ctrlKey || event.metaKey || event.target?.isContentEditable) return;
+  if (event.repeat && !walk.active) return;
+  if (event.repeat && ["KeyF", "KeyN", "KeyH"].includes(event.code)) return;
+  if (event.code === "KeyH") return ui.hide();
+  if (event.key === "?" && !walk.active) return ui.help();
   if (event.key === "Alt") walk.keys.add("Alt");
 
+  if (!ready) return;
   if (event.code === "KeyF") {
     if (walk.active) exitWalk();
     else enterWalk();
@@ -388,7 +471,8 @@ window.addEventListener("keydown", (event) => {
   }
 
   const num = Number.parseInt(event.key, 10);
-  if (num >= 1 && num <= LAYOUT_SPEC.cameraPresets.length) {
+  if (event.key === "0") goToPreset(9);
+  else if (num >= 1 && num <= LAYOUT_SPEC.cameraPresets.length) {
     goToPreset(num - 1);
   } else if ((event.key === "r" || event.key === "R") && !walk.active) {
     goToPreset(0);
@@ -409,8 +493,7 @@ window.addEventListener("blur", () => walk.keys.clear());
 /* ------------------------------------------------------------------ */
 
 window.addEventListener("resize", () => {
-  camera.aspect = window.innerWidth / window.innerHeight;
-  camera.updateProjectionMatrix();
+  adaptView();
   if (pipeline) pipeline.resize();
   else renderer.setSize(window.innerWidth, window.innerHeight);
 });
@@ -419,10 +502,10 @@ const fpsWindow = { frames: 0, time: 0, fps: 0 };
 const frameInfo = { calls: 0, triangles: 0 };
 
 function trackPerformance(dt) {
-  if (dt > 0.25) return; // tab was hidden or stalled: not a meaningful sample
+  if (document.hidden || dt > 10) return; // tab was hidden or stalled: not a meaningful sample
   fpsWindow.frames++;
   fpsWindow.time += dt;
-  if (fpsWindow.time < 1.5) return;
+  if (fpsWindow.time < 1.5 || fpsWindow.frames < 5) return;
 
   fpsWindow.fps = fpsWindow.frames / fpsWindow.time;
   fpsWindow.frames = 0;
@@ -462,43 +545,35 @@ async function step(label) {
 }
 
 async function boot() {
-  // Model Blender dimuat paralel selama geometri prosedural dibangun
-  const blenderModels = loadBlenderModels();
   const peopleModel = loadPeopleModel();
   const treeModel = loadTreeModel();
 
-  await step("Membuat tekstur");
-  materials = createMaterials();
+  const [gltfs] = await Promise.all([loadBlenderModels(), step("Memuat model Aula")]);
+  const aula = new THREE.Group();
+  aula.name = "AulaAsramaITS";
+  worldGroup.add(aula);
+  const compare = Object.keys(gltfs).length !== PACKAGES.length;
+  materials = compare ? createMaterials() : { createCanvasTexture };
   materials.registerNightGlow = (material, day, night) => {
     nightGlows.push({ material, day, night });
     return material;
   };
-  materials.registerNightGlow(materials.lampEmissive, 0.04, 3.4);
 
-  const roots = {};
-  await step("Membangun gedung");
-  roots.building = createBuilding(LAYOUT_SPEC, materials);
-  worldGroup.add(roots.building);
-
-  await step("Memasang meja dan kedai");
-  roots.furniture = createFurniture(LAYOUT_SPEC, materials);
-  roots.stalls = createStalls(LAYOUT_SPEC, materials);
-  roots.props = createProps(LAYOUT_SPEC, materials);
-  worldGroup.add(roots.furniture, roots.stalls, roots.props);
-
-  await step("Menambahkan detail");
-  roots.details = createDetails(LAYOUT_SPEC, materials);
-  roots.stallClutter = createStallClutter(LAYOUT_SPEC, materials);
-  worldGroup.add(roots.details, roots.stallClutter);
-
-  await step("Memasang model Blender");
+  let roots = {};
+  if (compare) {
+    materials.registerNightGlow(materials.lampEmissive, 0.04, 3.4);
+    const { createComparison } = await import("./scene/comparison.js");
+    roots = createComparison(LAYOUT_SPEC, materials);
+    aula.add(...Object.values(roots));
+  }
   const blenderStats = applyBlenderModels({
-    worldGroup,
+    worldGroup: aula,
     roots,
     spec: LAYOUT_SPEC,
-    gltfs: await blenderModels,
-    registerNightGlow: materials.registerNightGlow
+    gltfs,
+    registerNightGlow: materials.registerNightGlow,
   });
+  const mergeStats = mergeStaticMeshes(aula);
 
   await step("Menambahkan orang");
   // Orang digabung terpisah dari bangunan supaya bisa disembunyikan (tombol Orang / P)
@@ -509,18 +584,12 @@ async function boot() {
   worldGroup.add(people);
 
   await step("Membangun taman dan lingkungan");
-  const outdoorGroup = createOutdoor(LAYOUT_SPEC, materials);
-  applyTreeModel(outdoorGroup, await treeModel);
-  worldGroup.add(outdoorGroup);
-  const surroundings = createSurroundings(LAYOUT_SPEC, materials, { outdoorGroup });
+  const surroundings = createSurroundings(materials, await treeModel);
   worldGroup.add(surroundings);
-
-  await step("Menggabungkan geometri");
-  const mergeStats = mergeStaticMeshes(worldGroup);
 
   await step("Mengatur cahaya");
   setupLampLights();
-  // Street lamps along the driveway (the three nearest the hall get a real light)
+  // Street lighting along the bank.
   for (const [x, y, z] of (surroundings.userData.nightLights || []).slice(0, 3)) {
     addLamp(x, y, z, { color: 0xffd9a0, night: 30, distance: 15 });
   }
@@ -532,19 +601,23 @@ async function boot() {
   scene.add(reflector);
 
   // Glass, decals and the sky must not write into the ambient-occlusion G-buffer
-  const aoHidden = [atmosphere.sky];
+  const aoHidden = [atmosphere.sky, surroundings.getObjectByName("Pohon peneduh")].filter(Boolean);
   scene.traverse((obj) => {
-    if (obj.isMesh && obj.material && !Array.isArray(obj.material) && (obj.material.transparent || obj.userData.noAO)) {
+    if (
+      obj.isMesh &&
+      obj.material &&
+      !Array.isArray(obj.material) &&
+      (obj.material.transparent || obj.material.alphaTest > 0 || obj.userData.noAO)
+    ) {
       aoHidden.push(obj);
     }
   });
 
   pipeline = createPipeline({ renderer, scene, camera, reflector, aoHidden });
-  pipeline.setQuality(qualityEl.value);
+  pipeline.setQuality(autoQuality ? "high" : qualityEl.value);
 
-  setTime(15.5);
+  setTime(9);
   atmosphere.update(0, camera);
-  atmosphere.forceEnvironment();
 
   window.__SCENE_DEBUG__ = {
     scene,
@@ -569,18 +642,15 @@ async function boot() {
     },
     get frameInfo() {
       return { ...frameInfo };
-    }
+    },
   };
 
   ready = true;
+  lastStamp = performance.now();
   await step("Siap");
   loadingEl.classList.add("done");
   setTimeout(() => loadingEl.remove(), 900);
   requestAnimationFrame(animate);
-}
-
-if (infoEl) {
-  infoEl.textContent = "Seret: putar, klik kanan: geser, scroll: zoom, 1-8: sudut kamera, F: jalan, N: siang/malam, P: orang";
 }
 
 /* ------------------------------------------------------------------ */
@@ -634,5 +704,6 @@ function renderFrame() {
 
 boot().catch((error) => {
   console.error(error);
+  loadingEl.querySelector("button").hidden = false;
   if (loadingStepEl) loadingStepEl.textContent = `Gagal membangun scene: ${error.message}`;
 });
