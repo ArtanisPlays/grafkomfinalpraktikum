@@ -21,6 +21,29 @@ npm run build
 npm run preview
 ```
 
+## Desktop app
+
+After `npm ci`, run `npm run desktop` to build the viewer and launch it in Electron. The first run downloads Electron. The packaged app includes the models, textures and fonts and runs offline without Node or a web server. It needs WebGL 2.
+
+On Linux, Electron selects the display backend automatically. To choose one explicitly, run either command below. The same flags work on the packaged executable.
+
+```sh
+npm run desktop -- --ozone-platform=wayland
+npm run desktop -- --ozone-platform=x11
+```
+
+The second command uses XWayland in a Wayland session with XWayland installed, or X11 in an X session.
+
+Run `npm run desktop:test` on a graphical desktop to check that the WebGL scene loads. Run `npm run desktop:package` to build for the current OS and CPU. Find the output in `release/`.
+
+| Platform | Package |
+| --- | --- |
+| Windows | NSIS installer (`.exe`) |
+| macOS | Disk image (`.dmg`) |
+| Linux | AppImage and `.tar.gz`. Make the AppImage executable or extract the archive and run `./aula-asrama-its`. |
+
+The manual [Desktop builds workflow](.github/workflows/desktop.yml) produces x64 packages for all three platforms and an arm64 package for Apple silicon. Download the artifacts from the workflow run. These builds lack publisher signing and macOS notarization, so Windows or macOS may warn or block launch.
+
 ## Explore
 
 | Action | Controls |
