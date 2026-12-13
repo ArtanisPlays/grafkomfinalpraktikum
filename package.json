@@ -6,13 +6,49 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "desktop": "npm run build && electron .",
+    "desktop:package": "npm run build && electron-builder --publish never",
+    "desktop:test": "npm run build && electron tests/desktop-smoke.cjs"
   },
   "devDependencies": {
+    "@fontsource-variable/plus-jakarta-sans": "^5.3.1",
+    "electron": "45.7.0",
+    "electron-builder": "26.18.0",
+    "three": "^0.186.1",
     "vite": "^8.3.5"
   },
-  "dependencies": {
-    "@fontsource-variable/plus-jakarta-sans": "^5.3.1",
-    "three": "^0.186.1"
-  }
+  "productName": "Aula Asrama ITS",
+  "description": "Interactive 3D tour of Aula Asrama ITS in Surabaya",
+  "main": "desktop/main.cjs",
+  "build": {
+    "appId": "id.aulaasramaits.viewer",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*",
+      "desktop/main.cjs",
+      "desktop/icon.png"
+    ],
+    "icon": "desktop/icon.png",
+    "linux": {
+      "target": [
+        "AppImage",
+        "tar.gz"
+      ],
+      "category": "Education",
+      "executableName": "aula-asrama-its",
+      "syncDesktopName": true,
+      "artifactName": "Aula-Asrama-ITS-${version}-${arch}.${ext}"
+    },
+    "win": {
+      "target": "nsis"
+    },
+    "mac": {
+      "target": "dmg",
+      "category": "public.app-category.education"
+    }
+  },
+  "desktopName": "aula-asrama-its.desktop"
 }
