@@ -122,6 +122,8 @@ const skyFragment = /* glsl */ `
     gl_FragColor = vec4(col, 1.0);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
   }
 `;
 
@@ -131,7 +133,7 @@ const smooth = (a, b, x) => {
 };
 
 const PALETTE = {
-  zenith: { night: 0x040812, golden: 0x35548c, day: 0x2a69c4 },
+  zenith: { night: 0x040812, golden: 0x35548c, day: 0x2382cf },
   horizon: { night: 0x0d1626, golden: 0xf0a868, day: 0xb9d6ee },
   ground: { night: 0x07090d, golden: 0x8a705a, day: 0x9a9d94 },
   cloudLit: { night: 0x1a2233, golden: 0xffd2a0, day: 0xffffff },
@@ -171,7 +173,7 @@ export function createAtmosphere({ scene, renderer, focus = new THREE.Vector3(3.
     uTime: { value: 0 },
     uPhoto: { value: new THREE.DataTexture(new Uint8Array([128, 160, 210, 255]), 1, 1) },
     uPhotoMix: { value: 0 },
-    uPhotoGain: { value: 1.5 },
+    uPhotoGain: { value: 1.75 },
     uPhotoYaw: { value: 0.18 }
   };
   uniforms.uPhoto.value.needsUpdate = true;
@@ -202,7 +204,7 @@ export function createAtmosphere({ scene, renderer, focus = new THREE.Vector3(3.
   const sky = new THREE.Mesh(new THREE.SphereGeometry(100, 48, 24), skyMaterial);
   sky.name = "SkyDome";
   sky.frustumCulled = false;
-  sky.renderOrder = -1000;
+  sky.renderOrder = 1000; // Use the opaque depth buffer to skip covered sky pixels.
   sky.userData.dynamic = true;
   scene.add(sky);
 
@@ -223,10 +225,10 @@ export function createAtmosphere({ scene, renderer, focus = new THREE.Vector3(3.
   sun.shadow.mapSize.set(4096, 4096);
   sun.shadow.camera.near = 5;
   sun.shadow.camera.far = 170;
-  sun.shadow.camera.left = -34;
-  sun.shadow.camera.right = 34;
-  sun.shadow.camera.top = 30;
-  sun.shadow.camera.bottom = -30;
+  sun.shadow.camera.left = -48;
+  sun.shadow.camera.right = 48;
+  sun.shadow.camera.top = 42;
+  sun.shadow.camera.bottom = -42;
   sun.shadow.bias = -0.00035;
   sun.shadow.normalBias = 0.035;
   sun.shadow.radius = 2.5;
@@ -251,10 +253,10 @@ export function createAtmosphere({ scene, renderer, focus = new THREE.Vector3(3.
   function setTime(hours) {
     state.time = hours;
 
-    // Sun arcs east (+X) -> overhead -> west (-X), leaning toward the open south side (+Z)
+    // Local +Z faces east across the water. Approximate a November sun south of the zenith.
     const a = ((hours - 6) / 12) * Math.PI;
-    const tilt = 0.42;
-    sunDir.set(Math.cos(a), Math.sin(a) * Math.cos(tilt), Math.sin(a) * Math.sin(tilt)).normalize();
+    const tilt = 0.19;
+    sunDir.set(-Math.sin(a) * Math.sin(tilt), Math.sin(a) * Math.cos(tilt), Math.cos(a)).normalize();
     const elev = sunDir.y;
     state.elevation = elev;
 
@@ -277,7 +279,7 @@ export function createAtmosphere({ scene, renderer, focus = new THREE.Vector3(3.
     uniforms.uSunColor.value.setRGB(1.0, 0.52 + 0.44 * warm, 0.22 + 0.66 * warm);
     uniforms.uSunStrength.value = smooth(-0.1, 0.08, elev);
     uniforms.uStars.value = night;
-    uniforms.uPhotoMix.value = photoReady ? day * 0.92 : 0;
+    uniforms.uPhotoMix.value = photoReady ? day * 0.7 : 0;
     uniforms.uSunDir.value.copy(sunDir);
 
     const sunPower = smooth(-0.015, 0.28, elev);
@@ -298,12 +300,12 @@ export function createAtmosphere({ scene, renderer, focus = new THREE.Vector3(3.
     sun.target.position.copy(focus);
     sun.target.updateMatrixWorld();
 
-    hemi.intensity = 0.05 + 0.5 * state.dayFactor;
+    hemi.intensity = 0.12 + 0.62 * state.dayFactor;
     scene.environmentIntensity = 0.75;
     state.exposure = 0.98 + night * 0.34 + golden * 0.06;
 
     scene.fog.color.copy(uniforms.uHorizon.value).multiplyScalar(0.96);
-    scene.fog.density = 0.0062 - night * 0.002;
+    state.haze = 0.0075 - night * 0.0025;
 
     envDirty = true;
     renderer.shadowMap.needsUpdate = true;
@@ -321,6 +323,8 @@ export function createAtmosphere({ scene, renderer, focus = new THREE.Vector3(3.
   function update(elapsed, camera) {
     uniforms.uTime.value = elapsed;
     sky.position.copy(camera.position);
+    // Preserve shoreline contrast in aerial views above the ground haze.
+    scene.fog.density = state.haze / (1 + Math.max(0,camera.position.y-8)*0.024);
     const far = camera.far * 0.9;
     sky.scale.setScalar(far / 100);
     if (envDirty && elapsed - lastEnvBake > 0.12) {

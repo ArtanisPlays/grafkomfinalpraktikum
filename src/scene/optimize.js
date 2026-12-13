@@ -12,7 +12,7 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
  * thousands of draw calls into roughly one per material. Anything under an object flagged
  * `userData.dynamic` (see animation.js) is skipped and keeps animating normally.
  */
-export function mergeStaticMeshes(root) {
+export function mergeStaticMeshes(root, { indexParts = false } = {}) {
   root.updateMatrixWorld(true);
 
   const buckets = new Map();
@@ -42,11 +42,26 @@ export function mergeStaticMeshes(root) {
           receive: obj.receiveShadow,
           order: obj.renderOrder,
           layers: obj.layers.mask,
+          parts: [],
+          faces: 0,
           geos: []
         };
         buckets.set(key, bucket);
       }
-      bucket.geos.push(bakeGeometry(obj, palette));
+      const baked = bakeGeometry(obj, palette);
+      if (indexParts) {
+        // A raycast faceIndex can still be traced to its component after batching.
+        const names = [];
+        for (let node = obj; node && node !== root; node = node.parent) {
+          if (node.name) names.unshift(node.name);
+        }
+        const path = names.join("/") || root.name;
+        const last = bucket.parts.at(-1);
+        bucket.faces += baked.attributes.position.count / 3;
+        if (last?.path === path) last.end = bucket.faces;
+        else bucket.parts.push({ path, start: last?.end || 0, end: bucket.faces });
+      }
+      bucket.geos.push(baked);
       consumed.push(obj);
       sourceCount++;
       return;
@@ -73,6 +88,10 @@ export function mergeStaticMeshes(root) {
     mesh.layers.mask = bucket.layers;
     mesh.matrixAutoUpdate = false;
     mesh.userData.staticBatch = true;
+    if (indexParts) {
+      mesh.name = root.name + " " + (batchCount + 1);
+      mesh.userData.parts = bucket.parts;
+    }
     mergedGroup.add(mesh);
     batchCount++;
   }

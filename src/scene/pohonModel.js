@@ -1,19 +1,9 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
-
 import { applyWind } from "./wind.js";
 import { markDynamic } from "./animation.js";
-
-/**
- * Pohon peneduh dari Blender (public/models/pohon.glb, paket PH_, model CC0 Poly Haven tree_small_02
- * yang dirampingkan menjadi kartu daun). outdoor.js tetap membuat pohon prosedural; setiap pohon
- * kanopi (userData.canopyTree) diganti salinan .glb setinggi pohon aslinya dengan putaran acak,
- * sebagai THREE.LOD: PH_pohon (sekitar 20 ribu segitiga) dekat kamera, PH_pohon_jauh (5 ribu) di
- * atas LOD_DIST meter. Karena itu pohon tidak ikut digabung mergeStaticMeshes.
- * Daun tetap bergoyang dengan shader angin yang sama (wind.js).
- *
- * URL:  ?pohon=prosedural  -> pohon tetap prosedural
- */
+import { site } from "./site/layout.js";
+import { plantHeight } from "./site/plants.js";
 
 const FILE = "pohon.glb";
 const LOD_DIST = 28;
@@ -21,12 +11,10 @@ const LOD_DIST = 28;
 export function loadTreeModel() {
   const q = new URLSearchParams(window.location.search);
   if (q.get("pohon") === "prosedural" || q.get("model") === "prosedural") return Promise.resolve(null);
-  return new GLTFLoader()
-    .loadAsync(`${import.meta.env.BASE_URL}models/${FILE}`)
-    .catch((err) => {
-      console.warn(`[pohon] ${FILE} gagal dimuat, pohon tetap prosedural:`, err);
-      return null;
-    });
+  return new GLTFLoader().loadAsync(`${import.meta.env.BASE_URL}models/${FILE}`).catch((err) => {
+    console.warn(`[pohon] ${FILE} gagal dimuat, pohon tetap prosedural:`, err);
+    return null;
+  });
 }
 
 function prepare(src) {
@@ -48,36 +36,49 @@ function prepare(src) {
   });
 }
 
-export function applyTreeModel(outdoorGroup, gltf) {
-  const stats = { diganti: 0 };
-  if (!gltf) return stats;
+// The export supplies two LODs. Keep its node offsets, textures and scale intact.
+// Group the more distant trees by site sector so off-screen groves can be culled.
+export function createTrees(gltf) {
+  const group = new THREE.Group();
+  group.name = "Pohon peneduh";
   const near = gltf.scene.getObjectByName("PH_pohon");
   const far = gltf.scene.getObjectByName("PH_pohon_jauh");
-  if (!near) return stats;
   prepare(gltf.scene);
-  const tall = near.userData.tinggi || 4.6;
-
-  const trees = [];
-  outdoorGroup.traverse((o) => {
-    if (o.userData.canopyTree) trees.push(o);
+  const sectors = new Map();
+  site.trees.concat(site.ornamentals).forEach(([x, z, h], i) => {
+    const tree = new THREE.Object3D();
+    tree.position.set(x, plantHeight(x, z), z);
+    tree.rotation.y = i * 2.399963;
+    if (i < 11) {
+      const lod = new THREE.LOD();
+      lod.name = "Pohon " + (i + 1);
+      lod.addLevel(near.clone(), 0);
+      lod.addLevel(far.clone(), LOD_DIST, 0.12);
+      lod.position.copy(tree.position);
+      lod.rotation.copy(tree.rotation);
+      lod.scale.setScalar(h / near.userData.tinggi);
+      group.add(markDynamic(lod));
+    } else {
+      const key = Math.floor((x + 25) / 65) + "," + Math.floor((z + 5) / 55);
+      if (!sectors.has(key)) sectors.set(key, []);
+      tree.scale.setScalar(h / (far.userData.tinggi || 4.64));
+      tree.updateMatrix();
+      sectors.get(key).push(tree.matrix);
+    }
   });
-  outdoorGroup.updateMatrixWorld(true);
-  const box = new THREE.Box3();
-  for (const tree of trees) {
-    box.setFromObject(tree);
-    const height = box.max.y - tree.getWorldPosition(new THREE.Vector3()).y;
-    const copy = new THREE.LOD();
-    copy.addLevel(near.clone(), 0);
-    if (far) copy.addLevel(far.clone(), LOD_DIST);
-    copy.name = "PohonPeneduh";
-    markDynamic(copy);
-    copy.position.copy(tree.position);
-    copy.rotation.y = tree.userData.canopyTree.seed * 2.399963; // sudut emas: putaran berbeda tiap pohon
-    copy.scale.setScalar(height / tall);
-    tree.parent.add(copy);
-    tree.removeFromParent();
-    stats.diganti++;
+  // The wood node contains two primitives. Include both descendants and
+  // their parent transform when creating the batches.
+  far.updateMatrixWorld(true);
+  for (const [sector, trees] of sectors) {
+    far.traverse((part) => {
+      if (!part.isMesh) return;
+      const mesh = new THREE.InstancedMesh(part.geometry, part.material, trees.length);
+      mesh.name = part.name + " " + sector;
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      trees.forEach((matrix, i) => mesh.setMatrixAt(i, matrix.clone().multiply(part.matrixWorld)));
+      group.add(mesh);
+    });
   }
-  console.info("[pohon] pohon kanopi diganti model .glb:", stats);
-  return stats;
+  return group;
 }

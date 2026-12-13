@@ -4,28 +4,13 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { registerAnimator, markDynamic } from "./animation.js";
 import { pathOf, tagProcedural, zoneOf } from "./zones.js";
 
-/**
- * Model Blender (public/models/*.glb) menggantikan geometri prosedural per paket.
- *
- * Alurnya:
- *  1. Keempat .glb dimuat paralel saat boot dimulai (loadBlenderModels).
- *  2. Setelah builder prosedural selesai, setiap mesh prosedural diberi zona dengan aturan
- *     yang sama seperti saat model dibuat (zones.js). Mesh milik paket yang .glb-nya berhasil
- *     dimuat dilepas dari scene. Bila sebuah .glb gagal dimuat, versi prosedurnya tetap tampil.
- *  3. Properti yang tidak dibawa glTF dipulihkan dari extras material (envMapIntensity,
- *     polygonOffset stiker/noda, renderOrder), lalu bayangan dan cahaya malam didaftarkan.
- *  4. Node dinamis .glb (panel plafon lepas, kepala dan baling-baling kipas, kepala kucing)
- *     digerakkan dengan rumus yang sama seperti aslinya.
- *
- * URL:  ?model=prosedural  -> tanpa .glb sama sekali (pembanding)
- *       ?tanpa=WA,KD       -> paket tertentu tetap prosedural
- */
-
+// Load the finished packages directly. Only legacy comparison modes need
+// procedural zone removal (?model=prosedural or ?tanpa=WA,KD).
 export const PACKAGES = [
   { zone: "WA", file: "wing-a.glb", label: "Wing A" },
   { zone: "WB", file: "wing-b.glb", label: "Wing B, tangga, mezanin" },
   { zone: "KD", file: "kedai.glb", label: "Kedai" },
-  { zone: "MP", file: "mebel-properti.glb", label: "Mebel dan properti" }
+  { zone: "MP", file: "mebel-properti.glb", label: "Mebel dan properti" },
 ];
 
 /** Bahan bercahaya yang intensitasnya mengikuti jam (sama dengan registrasi aslinya). */
@@ -37,7 +22,7 @@ const NIGHT_GLOWS = {
   tube: [0xf4f8ff, 2.4, 4.2], // stallClutter.js
   // nama material .glb (bahan yang dinamai dari teksturnya atau dibuat di Blender)
   KD_mat_fridge_front: [0xffffff, 0, 0], // stallClutter.js fridgeGlow
-  MP_mat_lampu_neon: [0xffe9bd, 0.04, 3.4] // sama dengan lampEmissive
+  MP_mat_lampu_neon: [0xffe9bd, 0.04, 3.4], // sama dengan lampEmissive
 };
 
 const ANISOTROPY = 8;
@@ -49,7 +34,7 @@ function wanted() {
   return PACKAGES.filter((p) => !skip.has(p.zone));
 }
 
-/** Mulai memuat semua .glb; hasilnya { zone: gltf } untuk yang berhasil. */
+/** Never substitute a procedural building for a failed network request. */
 export function loadBlenderModels() {
   const loader = new GLTFLoader();
   const base = import.meta.env.BASE_URL;
@@ -57,12 +42,11 @@ export function loadBlenderModels() {
     loader
       .loadAsync(`${base}models/${p.file}`)
       .then((gltf) => [p.zone, gltf])
-      .catch((err) => {
-        console.warn(`[model] ${p.file} gagal dimuat, ${p.label} tetap prosedural:`, err);
-        return null;
-      })
+      .catch((cause) => {
+        throw new Error(`Gagal memuat ${p.label} (${p.file}).`, { cause });
+      }),
   );
-  return Promise.all(jobs).then((list) => Object.fromEntries(list.filter(Boolean)));
+  return Promise.all(jobs).then(Object.fromEntries);
 }
 
 /** Lepas mesh prosedural yang zonanya digantikan .glb. Objek dinamis (grup) tetap ada. */
@@ -129,35 +113,29 @@ function prepareScene(zone, root, registerNightGlow) {
   });
 }
 
-/** Salin rotasi node prosedural (yang tetap dianimasikan builder aslinya) ke node .glb. */
-function followProcedural(pairs) {
-  const live = pairs.filter(([src, dst]) => src && dst);
-  if (!live.length) return 0;
-  registerAnimator(() => {
-    for (const [src, dst] of live) dst.rotation.copy(src.rotation);
-  });
-  return live.length;
-}
-
-function animate(gltfs, roots) {
-  const procedural = new Map();
-  for (const r of roots) {
-    r.traverse((o) => {
-      if (o.name) procedural.set(o.name, o);
-    });
-  }
-  const pairs = [];
+// Drive the existing pivots directly, using the original animation curves.
+function animate(gltfs) {
   let count = 0;
-  if (gltfs.WA) {
-    pairs.push([procedural.get("SkylightHangingPanel"), gltfs.WA.scene.getObjectByName("WA_panel_plafon_lepas")]);
-  }
-  if (gltfs.WB) {
-    gltfs.WB.scene.traverse((o) => {
-      const m = /^WB_kipas_(\d+)_(kepala|baling)$/.exec(o.name);
-      if (m) pairs.push([procedural.get(`WallFan_${m[1]}_${m[2] === "kepala" ? "head" : "rotor"}`), o]);
+  const panel = gltfs.WA?.scene.getObjectByName("WA_panel_plafon_lepas");
+  if (panel) {
+    markDynamic(panel);
+    registerAnimator((time) => {
+      panel.rotation.x = 0.2 + Math.sin(time * 0.9) * 0.035 + Math.sin(time * 2.3 + 1) * 0.012;
+      panel.rotation.z = 0.07 + Math.sin(time * 0.6 + 2) * 0.012;
     });
+    count++;
   }
-  count += followProcedural(pairs);
+  gltfs.WB?.scene.traverse((o) => {
+    const m = /^WB_kipas_(\d+)_(kepala|baling)$/.exec(o.name);
+    if (!m) return;
+    markDynamic(o);
+    const phase = (Number(m[1]) - 1) * 1.9;
+    registerAnimator((time) => {
+      if (m[2] === "kepala") o.rotation.y = Math.sin(time * 0.55 + phase) * 0.62;
+      else o.rotation.z = -time * 21;
+    });
+    count++;
+  });
 
   if (gltfs.MP) {
     // Kucing asrama (props.js buildCat): napas pelan dan sesekali menoleh. Kepala .glb
@@ -189,7 +167,7 @@ export function applyBlenderModels({ worldGroup, roots, spec, gltfs, registerNig
   const stats = { packages: [...zones], removed: {}, animated: 0 };
   if (!zones.size) return stats;
 
-  tagProcedural(roots, spec);
+  if (roots.building) tagProcedural(roots, spec);
   worldGroup.updateMatrixWorld(true);
   const list = Object.values(roots);
   stats.removed = removeReplaced(list, zones);
@@ -198,7 +176,7 @@ export function applyBlenderModels({ worldGroup, roots, spec, gltfs, registerNig
     prepareScene(zone, gltf.scene, registerNightGlow);
     worldGroup.add(gltf.scene);
   }
-  stats.animated = animate(gltfs, list);
+  stats.animated = animate(gltfs);
   console.info("[model] .glb dipasang:", stats);
   return stats;
 }

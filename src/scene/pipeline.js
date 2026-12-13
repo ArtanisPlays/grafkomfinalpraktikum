@@ -36,8 +36,7 @@ export function createPipeline({ renderer, scene, camera, reflector, aoHidden = 
   function dispose() {
     if (!composer) return;
     for (const pass of composer.passes) pass.dispose?.();
-    composer.renderTarget1.dispose();
-    composer.renderTarget2.dispose();
+    composer.dispose();
     composer = null;
     gtao = null;
     bloom = null;
@@ -115,6 +114,8 @@ export function createPipeline({ renderer, scene, camera, reflector, aoHidden = 
   }
 
   function render() {
+    // On a high aerial view both roofs occlude the reflective floor.
+    if (reflector) reflector.visible = QUALITY_LEVELS[current].reflection && camera.position.y < 28;
     if (composer) composer.render();
     else renderer.render(scene, camera);
   }
